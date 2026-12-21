@@ -765,6 +765,9 @@ class _DownloadsPageState extends State<DownloadsPage>
       gridDelegate: AdaptivePosterGridDelegate.progress(
         context,
         columnsRef: _gridColumns,
+        coverAspect: sharedCoverAspect(
+          view.downloaded.map((item) => item.drama),
+        ),
       ),
       itemCount: view.downloaded.length,
       itemBuilder: (context, index) {
@@ -875,8 +878,8 @@ class _JobRow extends StatelessWidget {
                   if (selected case final selected?)
                     Checkbox(value: selected, onChanged: (_) => onToggle()),
                   SizedBox(
-                    width: 48,
-                    height: 72,
+                    width: job.drama.landscapeCover ? 96 : 48,
+                    height: job.drama.landscapeCover ? 54 : 72,
                     child: DramaCover(
                       drama: job.drama,
                       radius: 8,
@@ -1034,8 +1037,8 @@ class _MergeRow extends StatelessWidget {
             spacing: 16,
             children: [
               SizedBox(
-                width: 48,
-                height: 72,
+                width: task.drama.landscapeCover ? 96 : 48,
+                height: task.drama.landscapeCover ? 54 : 72,
                 child: DramaCover(drama: task.drama, radius: 8, details: false),
               ),
               Expanded(

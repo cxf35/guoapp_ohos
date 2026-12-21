@@ -27,6 +27,7 @@ class SourceSite {
     this.metadata = false,
     this.seasons = false,
     this.adult = false,
+    this.coverAspect = '',
     this.vipPrompt = true,
   });
   factory SourceSite.fromJson(Map<String, dynamic> json) => SourceSite(
@@ -38,11 +39,12 @@ class SourceSite {
     entryLabel: json['entryName'] as String? ?? '',
     available: json['available'] == true,
     pagedSearch: json['search'] == true,
-    searchCategories: List.unmodifiable([
-      for (final raw in json['searchCategories'] as List? ?? const [])
-        if (raw is Map)
-          CatalogCategory.fromJson(_jsonMap(raw)),
-    ].where((item) => item.id.isNotEmpty && item.name.isNotEmpty)),
+    searchCategories: List.unmodifiable(
+      [
+        for (final raw in json['searchCategories'] as List? ?? const [])
+          if (raw is Map) CatalogCategory.fromJson(_jsonMap(raw)),
+      ].where((item) => item.id.isNotEmpty && item.name.isNotEmpty),
+    ),
     searchSuggestions: json['suggestions'] == true,
     recommends: json['recommendations'] == true,
     danmaku: json['danmaku'] == true,
@@ -51,6 +53,7 @@ class SourceSite {
     metadata: json['metadata'] == true,
     seasons: json['seasons'] == true,
     adult: json['adult'] == true,
+    coverAspect: json['coverAspect'] as String? ?? '',
     vipPrompt: json['vipPrompt'] != false,
   );
   final String id;
@@ -70,7 +73,10 @@ class SourceSite {
   final bool metadata;
   final bool seasons;
   final bool adult;
+  final String coverAspect;
   final bool vipPrompt;
+  bool get landscapeCover => coverAspect == 'landscape';
+  double get coverRatio => landscapeCover ? 16 / 9 : 2 / 3;
   bool get onlineSearch => pagedSearch;
   String get groupId => group.isEmpty ? id : group;
   String get groupName => groupLabel.isEmpty ? name : groupLabel;
@@ -205,6 +211,8 @@ class Drama {
     'ongoing' => tr('连载中'),
     _ => tr('状态未知'),
   };
+  bool get landscapeCover => SourceSite.byId(source).landscapeCover;
+  double get coverAspectRatio => SourceSite.byId(source).coverRatio;
 
   factory Drama.fromJson(Map<String, dynamic> json) => Drama(
     id: json['id'] as String? ?? '',

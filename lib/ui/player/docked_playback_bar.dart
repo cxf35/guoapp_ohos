@@ -103,8 +103,8 @@ class _BarContent extends StatelessWidget {
                   child: Row(
                     children: [
                       SizedBox(
-                        width: 34,
-                        height: 46,
+                        width: drama.landscapeCover ? 72 : 34,
+                        height: drama.landscapeCover ? 40 : 46,
                         child: DramaCover(
                           drama: drama,
                           radius: 6,

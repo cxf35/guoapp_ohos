@@ -538,6 +538,7 @@ class ExplorePageState extends State<ExplorePage> {
       return DramaGridSkeleton(
         key: const ValueKey('loading'),
         padding: EdgeInsets.fromLTRB(inset, desktop ? 20 : 16, inset, 0),
+        coverAspect: _explore?.source?.coverRatio ?? 2 / 3,
       );
     }
     if (feed.error.isNotEmpty) {

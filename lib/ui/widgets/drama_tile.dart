@@ -24,6 +24,7 @@ class _PosterButton extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.checked,
+    this.coverAspect = 2 / 3,
   });
   final Widget cover;
   final List<Widget> caption;
@@ -33,6 +34,7 @@ class _PosterButton extends StatefulWidget {
   final FocusNode? focusNode;
   final bool autofocus;
   final bool? checked;
+  final double coverAspect;
 
   @override
   State<_PosterButton> createState() => _PosterButtonState();
@@ -90,7 +92,7 @@ class _PosterButtonState extends State<_PosterButton> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AspectRatio(aspectRatio: 2 / 3, child: poster),
+          AspectRatio(aspectRatio: widget.coverAspect, child: poster),
           ...widget.caption,
         ],
       ),
@@ -180,21 +182,26 @@ class DramaTile extends StatelessWidget {
     color: Theme.of(context).colorScheme.onSurfaceVariant,
   );
 
-  static double extentFor(BuildContext context, double width) =>
-      extentForMetrics(
-        width,
-        textScaler: MediaQuery.textScalerOf(context),
-        television: AppScope.of(context).television,
-      );
+  static double extentFor(
+    BuildContext context,
+    double width, {
+    double coverAspect = 2 / 3,
+  }) => extentForMetrics(
+    width,
+    textScaler: MediaQuery.textScalerOf(context),
+    television: AppScope.of(context).television,
+    coverAspect: coverAspect,
+  );
 
   static double extentForMetrics(
     double width, {
     required TextScaler textScaler,
     required bool television,
+    double coverAspect = 2 / 3,
   }) {
     final title = textScaler.scale(television ? 15 : 14) * 1.3 * 2;
     final subtitle = textScaler.scale(television ? 13 : 12) * 1.3;
-    return (width * 1.5 + 9 + title + 4 + subtitle).ceilToDouble();
+    return (width / coverAspect + 9 + title + 4 + subtitle).ceilToDouble();
   }
 
   @override
@@ -218,6 +225,7 @@ class DramaTile extends StatelessWidget {
     onMore: onMore,
     focusNode: focusNode,
     autofocus: autofocus,
+    coverAspect: drama.coverAspectRatio,
     caption: [
       const SizedBox(height: 9),
       if (subtitle case final subtitle?) ...[
@@ -287,21 +295,26 @@ class ProgressPoster extends StatelessWidget {
   final double? width;
   final bool? selected;
 
-  static double extentFor(BuildContext context, double width) =>
-      extentForMetrics(
-        width,
-        textScaler: MediaQuery.textScalerOf(context),
-        television: AppScope.of(context).television,
-      );
+  static double extentFor(
+    BuildContext context,
+    double width, {
+    double coverAspect = 2 / 3,
+  }) => extentForMetrics(
+    width,
+    textScaler: MediaQuery.textScalerOf(context),
+    television: AppScope.of(context).television,
+    coverAspect: coverAspect,
+  );
 
   static double extentForMetrics(
     double width, {
     required TextScaler textScaler,
     required bool television,
+    double coverAspect = 2 / 3,
   }) {
     final title = textScaler.scale(television ? 15 : 14) * 1.3;
     final caption = textScaler.scale(television ? 13 : 12) * 1.3;
-    return (width * 1.5 + 8 + title + 2 + caption).ceilToDouble();
+    return (width / coverAspect + 8 + title + 2 + caption).ceilToDouble();
   }
 
   @override
@@ -500,6 +513,7 @@ class ProgressPoster extends StatelessWidget {
       onTap: onTap,
       onMore: onMore,
       focusNode: focusNode,
+      coverAspect: drama.coverAspectRatio,
       caption: [
         const SizedBox(height: 8),
         _line(

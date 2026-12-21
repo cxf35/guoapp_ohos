@@ -564,6 +564,10 @@ class TelevisionDetailState extends State<TelevisionDetail> {
       if (status.isNotEmpty) TextSpan(text: status),
       TextSpan(text: SourceSite.byId(drama.source).name),
     ];
+    final coverWidth = drama.landscapeCover ? 256.0 : 150.0;
+    final coverHeight = drama.landscapeCover
+        ? coverWidth / drama.coverAspectRatio
+        : 225.0;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 24,
@@ -582,8 +586,8 @@ class TelevisionDetailState extends State<TelevisionDetail> {
               ],
             ),
             child: SizedBox(
-              width: 150,
-              height: 225,
+              width: coverWidth,
+              height: coverHeight,
               child: DramaCover(drama: drama, radius: 10, details: false),
             ),
           ),

@@ -669,6 +669,9 @@ class _FollowPageState extends State<FollowPage> {
     final delegate = AdaptivePosterGridDelegate.progress(
       context,
       columnsRef: _gridColumns,
+      coverAspect: sharedCoverAspect(
+        view.shown.map((entry) => entry.displayDrama),
+      ),
     );
     final scroll = CustomScrollView(
       dragStartBehavior: AppScope.dragStartOf(context),

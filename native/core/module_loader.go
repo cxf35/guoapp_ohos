@@ -67,6 +67,7 @@ type ModuleManifest struct {
 	DynamicHosts      *ModuleDynamicHosts `json:"dynamicHosts,omitempty"`
 	Capabilities      []string            `json:"capabilities"`
 	Adult             *bool               `json:"adult"`
+	CoverAspect       string              `json:"coverAspect,omitempty"`
 	AllowEmptyCatalog bool                `json:"allowEmptyCatalog"`
 
 	Group              string   `json:"group"`
@@ -175,6 +176,19 @@ func readModule(directory string) (*jsModule, error) {
 	return module, err
 }
 
+func normalizeCoverAspect(value string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "":
+		return "", nil
+	case "portrait", "vertical":
+		return "portrait", nil
+	case "landscape", "horizontal":
+		return "landscape", nil
+	default:
+		return "", fmt.Errorf("coverAspect 只支持 portrait 或 landscape，收到 %q", value)
+	}
+}
+
 func parseModuleManifest(raw []byte) (ModuleManifest, map[reflect.Type]bool, error) {
 	var manifest ModuleManifest
 	if err := json.Unmarshal(raw, &manifest); err != nil {
@@ -195,6 +209,11 @@ func parseModuleManifest(raw []byte) (ModuleManifest, map[reflect.Type]bool, err
 	if manifest.Adult == nil {
 		return manifest, nil, errors.New("模块缺少 adult 声明")
 	}
+	coverAspect, err := normalizeCoverAspect(manifest.CoverAspect)
+	if err != nil {
+		return manifest, nil, err
+	}
+	manifest.CoverAspect = coverAspect
 	if err := validateDynamicHosts(&manifest); err != nil {
 		return manifest, nil, err
 	}
@@ -414,6 +433,7 @@ func (module *jsModule) descriptor() SourceDescriptor {
 		GroupName:          module.manifest.GroupName,
 		EntryName:          module.manifest.EntryName,
 		Adult:              *module.manifest.Adult,
+		CoverAspect:        module.manifest.CoverAspect,
 		SkipVIPPrompt:      module.manifest.SkipVIPPrompt,
 		Aliases:            module.manifest.Aliases,
 		HostSuffixes:       module.manifest.HostSuffixes,

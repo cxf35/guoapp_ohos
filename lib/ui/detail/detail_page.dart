@@ -1190,26 +1190,37 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  Widget _cover(Drama drama, _Metrics m, {double? width}) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(m.coverRadius),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x4D000000),
-          blurRadius: 26,
-          offset: Offset(0, 10),
-        ),
-      ],
-    ),
-    child: SizedBox.fromSize(
-      size: width == null ? m.cover : Size(width, width * 1.5),
-      child: DramaCover(
-        drama: drama,
-        radius: m.coverRadius,
-        details: m != _phone || drama.vip || drama.badge.isNotEmpty,
+  Widget _cover(Drama drama, _Metrics m, {double? width}) {
+    final Size size;
+    if (width != null) {
+      size = Size(width, width / drama.coverAspectRatio);
+    } else if (drama.landscapeCover) {
+      final coverWidth = m == _phone ? 176.0 : m.cover.width * 1.35;
+      size = Size(coverWidth, coverWidth / drama.coverAspectRatio);
+    } else {
+      size = m.cover;
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(m.coverRadius),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x4D000000),
+            blurRadius: 26,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
-    ),
-  );
+      child: SizedBox.fromSize(
+        size: size,
+        child: DramaCover(
+          drama: drama,
+          radius: m.coverRadius,
+          details: m != _phone || drama.vip || drama.badge.isNotEmpty,
+        ),
+      ),
+    );
+  }
 
   Widget _headline(
     DramaDetails details,

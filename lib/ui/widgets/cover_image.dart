@@ -75,7 +75,11 @@ class DramaCover extends StatelessWidget {
             drama: drama,
             repository: AppScope.of(context).repository,
             placeholder: placeholder,
-            decodeWidth: decodeWidth,
+            decodeWidth:
+                decodeWidth == CoverImage.defaultDecodeWidth &&
+                    drama.landscapeCover
+                ? 640
+                : decodeWidth,
           )
         : placeholder;
     final blurred =

@@ -126,9 +126,29 @@ class ExploreHero extends StatelessWidget {
         ),
       };
 
+  _HeroMetrics _landscapeMetrics(_HeroMetrics base, double ratio) {
+    final width = base.cover.width * 1.35;
+    return (
+      design: base.design,
+      height: base.height,
+      radius: base.radius,
+      padding: base.padding,
+      cover: Size(width, width / ratio),
+      coverRadius: base.coverRadius,
+      gap: base.gap,
+      width: base.width,
+      title: base.title,
+      meta: base.meta,
+      button: base.button,
+      detail: base.detail,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final base = _metrics(context);
+    final base = drama.landscapeCover
+        ? _landscapeMetrics(_metrics(context), drama.coverAspectRatio)
+        : _metrics(context);
     final backdrop = CoverBackdrop(
       drama: drama,
       sigma: 40,

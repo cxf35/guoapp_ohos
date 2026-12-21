@@ -461,6 +461,7 @@ class PlaybackSession extends ChangeNotifier {
   bool _pendingError = false;
   bool _boosting = false;
   bool _boostLocked = false;
+  double? _boostRate;
   bool _locked = false;
   bool _engaged;
   bool _staleAudio = false;
@@ -551,6 +552,8 @@ class PlaybackSession extends ChangeNotifier {
   bool get paused => !_playIntent;
   bool get boosting => _boosting;
   bool get boostLocked => _boostLocked;
+  double get boostSpeed =>
+      _boostRate ?? store.playbackPreferences.boostSpeed;
   bool get locked => _locked;
   Size? get videoSize => _videoSize;
   double get aspectRatio => switch (_videoSize) {
@@ -623,7 +626,7 @@ class PlaybackSession extends ChangeNotifier {
     videoFit: _videoFit,
   );
 
-  double get _rate => _boosting ? store.playbackPreferences.boostSpeed : _speed;
+  double get _rate => _boosting ? boostSpeed : _speed;
 
   void _buffering(bool buffering) {
     _stallTimer?.cancel();
@@ -2307,8 +2310,8 @@ class PlaybackSession extends ChangeNotifier {
     return _rates.catchError((Object _) {});
   }
 
-  void beginBoost() {
-    if (!ready || _boostTimer != null || _boosting) return;
+  void beginBoost([double? speed]) {
+    if (!ready || _boostLocked || _boostTimer != null || _boosting) return;
     _boostTimer = Timer(const Duration(milliseconds: 350), () {
       _boostTimer = null;
       if (_closed ||
@@ -2318,17 +2321,21 @@ class PlaybackSession extends ChangeNotifier {
         return;
       }
       _boosting = true;
+      _boostRate = speed;
       unawaited(_setRate(_rate));
       _notify();
     });
   }
 
-  void holdBoost() {
-    if (!_usable || _boosting) return;
+  void holdBoost([double? speed]) {
+    if (!_usable) return;
+    if (_boostLocked) return;
+    if (speed != null) _boostRate = speed;
     _boostTimer?.cancel();
     _boostTimer = null;
+    final changed = !_boosting || speed != null;
     _boosting = true;
-    unawaited(_setRate(_rate));
+    if (changed) unawaited(_setRate(_rate));
     _notify();
   }
 
@@ -2357,6 +2364,7 @@ class PlaybackSession extends ChangeNotifier {
     _boostTimer?.cancel();
     _boostTimer = null;
     _boosting = false;
+    _boostRate = null;
     if (boosted) {
       unawaited(_setRate(_speed));
       _notify();

@@ -75,6 +75,8 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
   int _sheets = 0;
   bool _lockArmed = false;
   int _heldIndex = -1;
+  int _holdBaseStep = 1;
+  int _holdStep = 1;
   bool _dragging = false;
   double? _seekValue;
   double? _seekTarget;
@@ -411,24 +413,34 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     _say(target == VideoFit.crop ? tr('画面比例：裁切，双指捏合恢复') : tr('画面比例：自动'));
   }
 
-  void _pressStart(LongPressStartDetails details, double width) {
-    final x = details.localPosition.dx;
-    if (x < width / 5 || x > width * 4 / 5) {
-      if (!_session.boostLocked) _session.holdBoost();
-      unawaited(HapticFeedback.selectionClick());
-      setState(() {
-        _holding = true;
-        _heldIndex = _session.index;
-        _lockArmed = false;
-      });
-    } else {
-      unawaited(HapticFeedback.selectionClick());
-      unawaited(_openSettings());
+  void _pressStart(LongPressStartDetails details) {
+    final speed = holdBoostSpeed(_session.speed);
+    final step = boostSpeeds.indexOf(speed);
+    if (!_session.boostLocked) {
+      _session.holdBoost(speed);
     }
+    unawaited(HapticFeedback.selectionClick());
+    setState(() {
+      _holding = true;
+      _heldIndex = _session.index;
+      _holdBaseStep = step >= 0 ? step : 0;
+      _holdStep = _holdBaseStep;
+      _lockArmed = false;
+    });
   }
 
   void _pressMove(LongPressMoveUpdateDetails details) {
     if (!_holding) return;
+    if (!_session.boostLocked) {
+      final steps = (details.localOffsetFromOrigin.dx / 44).round();
+      final step = (_holdBaseStep + steps).clamp(0, boostSpeeds.length - 1);
+      if (step != _holdStep) {
+        _holdStep = step;
+        _session.holdBoost(boostSpeeds[step]);
+        unawaited(HapticFeedback.selectionClick());
+        setState(() {});
+      }
+    }
     final height = MediaQuery.sizeOf(context).height;
     final armed =
         details.localOffsetFromOrigin.dy >= height / 3 ||
@@ -467,10 +479,14 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
   }
 
   Future<void> _openSettings() => _sheet(
-    (_) => PlaybackSettings(
+    (sheetContext) => PlaybackSettings(
       session: _session,
       onFailure: _saveFailed,
       onMiniWindow: widget.onMiniWindow,
+      onLock: () {
+        Navigator.of(sheetContext).pop();
+        _lock();
+      },
     ),
   );
 
@@ -677,18 +693,16 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
               key: const ValueKey('gestures'),
               session: session,
               enabled: !_pinching && !_session.locked,
-              child: LayoutBuilder(
-                builder: (context, constraints) => GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _pinching || _session.locked ? null : _tapScreen,
-                  onDoubleTap: _pinching || _session.locked ? null : _doubleTap,
-                  onLongPressStart: _pinching || _session.locked
-                      ? null
-                      : (details) => _pressStart(details, constraints.maxWidth),
-                  onLongPressMoveUpdate: _session.locked ? null : _pressMove,
-                  onLongPressEnd: _session.locked ? null : (_) => _pressEnd(),
-                  onLongPressCancel: _session.locked ? null : _pressEnd,
-                ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _pinching || _session.locked ? null : _tapScreen,
+                onDoubleTap: _pinching || _session.locked ? null : _doubleTap,
+                onLongPressStart: _pinching || _session.locked
+                    ? null
+                    : _pressStart,
+                onLongPressMoveUpdate: _session.locked ? null : _pressMove,
+                onLongPressEnd: _session.locked ? null : (_) => _pressEnd(),
+                onLongPressCancel: _session.locked ? null : _pressEnd,
               ),
             ),
           ],
@@ -796,7 +810,10 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         Center(
           child: FadePresence(
             scaleFrom: .8,
-            child: session.ready && session.error == null && session.paused
+            child: session.ready &&
+                    session.error == null &&
+                    session.paused &&
+                    !session.locked
                 ? GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: session.locked
@@ -863,6 +880,14 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                 : null,
           ),
         ),
+        if (!desktopPlatform && !session.locked && !_chromeShown)
+          Positioned(
+            key: const ValueKey('clean-lock'),
+            right: right + 12,
+            top: 0,
+            bottom: 0,
+            child: Center(child: _cleanLockButton()),
+          ),
         Positioned(
           left: left,
           right: right,
@@ -870,6 +895,8 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
           child: FadePresence(
             child: _holding
                 ? IgnorePointer(child: Center(child: _boostBadge()))
+                : session.boostLocked
+                ? Center(child: _lockedBoostBadge())
                 : null,
           ),
         ),
@@ -905,7 +932,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                             (false, true) => '下滑松手取消 {0}',
                             (false, false) => '下滑松手锁定 {0}',
                           },
-                          [session.store.playbackPreferences.boostLabel],
+                          [playbackSpeedLabel(session.boostSpeed)],
                         ),
                         style: const TextStyle(
                           color: Colors.white,
@@ -1277,6 +1304,36 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     );
   }
 
+  Widget _cleanLockButton() {
+    const shadow = [Shadow(color: Color(0x88000000), blurRadius: 6)];
+    return Semantics(
+      button: true,
+      label: tr('锁定屏幕'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _lock,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: const Color(0xAD0C0F16),
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white24),
+            boxShadow: const [
+              BoxShadow(color: Color(0x47000000), blurRadius: 14, offset: Offset(0, 4)),
+            ],
+          ),
+          child: const Icon(
+            Icons.lock_outline_rounded,
+            size: 21,
+            color: Color(0xF0FFFFFF),
+            shadows: shadow,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _boostBadge() => Container(
     height: 32,
     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1290,14 +1347,63 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
       children: [
         const Icon(Icons.fast_forward_rounded, size: 16, color: Colors.white),
         Text(
-          tr('{0}播放中', [_session.store.playbackPreferences.boostLabel]),
+          tr('{0}播放中', [playbackSpeedLabel(_session.boostSpeed)]),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (!_session.boostLocked)
+          Text(
+            '· ${tr('左右滑动调速')}',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .78),
+              fontSize: 12,
+            ),
+          ),
       ],
+    ),
+  );
+
+  Widget _lockedBoostBadge() => GestureDetector(
+    key: const ValueKey('boost-locked'),
+    behavior: HitTestBehavior.opaque,
+    onTap: () {
+      unawaited(HapticFeedback.selectionClick());
+      _session.setBoostLocked(false);
+      _say(tr('恢复原速'));
+    },
+    child: Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .58),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          const Icon(Icons.lock_rounded, size: 15, color: Colors.white),
+          Text(
+            playbackSpeedLabel(_session.boostSpeed),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            '· ${tr('点击解除')}',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .78),
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

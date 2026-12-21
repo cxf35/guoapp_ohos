@@ -19,6 +19,21 @@ List<double> playbackSpeedOptions(double current) =>
     : ([...playbackSpeeds, current]..sort());
 
 const boostSpeeds = [1.5, 2.0, 2.5, 3.0, 4.0];
+
+/// 长按加速的起始倍速：在当前倍速基础上加 1 档（1×→2×、1.5×→2.5×、2×→3×）。
+double holdBoostSpeed(double base) {
+  final target = base + 1;
+  return boostSpeeds.reduce(
+    (best, speed) =>
+        (speed - target).abs() < (best - target).abs() ? speed : best,
+  );
+}
+
+String formatSpeedNumber(double speed) =>
+    speed % 1 == 0 ? '${speed.toInt()}' : '$speed';
+
+String playbackSpeedLabel(double speed) =>
+    tr('{0} 倍速', [formatSpeedNumber(speed)]);
 const danmakuColors = [
   0xFFFFFFFF,
   0xFFFFE066,
@@ -162,8 +177,7 @@ class PlaybackPreferences {
   final DanmakuMerge danmakuMerge;
   final double boostSpeed;
 
-  String get boostLabel =>
-      tr('{0} 倍速', [boostSpeed % 1 == 0 ? boostSpeed.toInt() : boostSpeed]);
+  String get boostLabel => playbackSpeedLabel(boostSpeed);
   final List<String> danmakuWords;
   final bool danmakuBlockEnabled;
   final bool preload;

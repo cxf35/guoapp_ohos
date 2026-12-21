@@ -27,7 +27,7 @@ class PlayerLockButton extends StatelessWidget {
         onPressed: onPressed,
         icon: ToggleIconSwitcher(
           child: Icon(
-            locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+            locked ? Icons.lock_rounded : Icons.lock_outline_rounded,
             key: ValueKey(locked),
             shadows: const [Shadow(color: Colors.black54, blurRadius: 8)],
           ),

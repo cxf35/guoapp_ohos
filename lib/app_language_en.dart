@@ -1402,4 +1402,8 @@ const englishTexts = <String, String>{
   '共 {0} 条评论': '{0} comments',
   '已显示前 {0} 条 · 共 {1} 条': 'Showing first {0} of {1}',
   '暂无评论': 'No comments yet',
+  '锁定屏幕': 'Lock screen',
+  '锁定后隐藏控件，避免误触': 'Hides controls to prevent accidental touches',
+  '左右滑动调速': 'Slide left or right to adjust speed',
+  '点击解除': 'Tap to release',
 };

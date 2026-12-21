@@ -191,10 +191,12 @@ class PlaybackSettings extends StatelessWidget {
     required this.session,
     required this.onFailure,
     this.onMiniWindow,
+    this.onLock,
   });
   final PlaybackSession session;
   final VoidCallback onFailure;
   final VoidCallback? onMiniWindow;
+  final VoidCallback? onLock;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -215,6 +217,7 @@ class PlaybackSettings extends StatelessWidget {
           session: session,
           onFailure: onFailure,
           onMiniWindow: onMiniWindow,
+          onLock: onLock,
           onCast: () {
             final navigator = Navigator.of(context);
             navigator.pop();
@@ -232,11 +235,13 @@ class PlaybackSettingsList extends StatelessWidget {
     required this.session,
     required this.onFailure,
     this.onMiniWindow,
+    this.onLock,
     required this.onCast,
   });
   final PlaybackSession session;
   final VoidCallback onFailure;
   final VoidCallback? onMiniWindow;
+  final VoidCallback? onLock;
   final VoidCallback onCast;
 
   Future<void> _change(Future<void> Function() change) async {
@@ -432,6 +437,17 @@ class PlaybackSettingsList extends StatelessWidget {
               onTap: onMiniWindow,
             ),
           ],
+          if (onLock case final onLock?)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.lock_outline_rounded),
+              title: Text(tr('锁定屏幕')),
+              subtitle: Text(
+                tr('锁定后隐藏控件，避免误触'),
+                style: TextStyle(fontSize: 12, color: label.color),
+              ),
+              onTap: onLock,
+            ),
           if (castSupported)
             ListTile(
               contentPadding: EdgeInsets.zero,

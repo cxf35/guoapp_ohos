@@ -352,7 +352,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
 
   void _pressStart() {
     if (!_session.ready || _session.locked) return;
-    _session.holdBoost();
+    _session.holdBoost(holdBoostSpeed(_session.speed));
     unawaited(HapticFeedback.selectionClick());
     setState(() => _holding = true);
   }
@@ -433,7 +433,14 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
   }
 
   Future<void> _openSettings() => _sheet(
-    (_) => PlaybackSettings(session: _session, onFailure: _saveFailed),
+    (sheetContext) => PlaybackSettings(
+      session: _session,
+      onFailure: _saveFailed,
+      onLock: () {
+        Navigator.of(sheetContext).pop();
+        _lock();
+      },
+    ),
   );
 
   Future<void> _openDanmakuSettings() => _sheet(
@@ -1277,7 +1284,7 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
       children: [
         const Icon(Icons.fast_forward_rounded, size: 16, color: Colors.white),
         Text(
-          tr('{0}播放中', [_session.store.playbackPreferences.boostLabel]),
+          tr('{0}播放中', [playbackSpeedLabel(_session.boostSpeed)]),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 14,

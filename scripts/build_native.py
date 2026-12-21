@@ -140,7 +140,7 @@ elif options.platform == 'ohos':
     if not (stub_dir / 'liblog.a').exists():
         ar_tool = llvm_bin / ('llvm-ar.exe' if platform.system() == 'Windows' else 'llvm-ar')
         subprocess.run([str(llvm_bin / ('clang.exe' if platform.system() == 'Windows' else 'clang')),
-                        '-target', mappings['arm64-v8a'][2], '--sysroot=' + str(sysroot),
+                        '-target', mappings['arm64-v8a'][1], '--sysroot=' + str(sysroot),
                         '-c', 'empty.c', '-o', 'empty.o'], cwd=stub_dir, check=True)
         subprocess.run([str(ar_tool), 'rcs', 'liblog.a', 'empty.o'], cwd=stub_dir, check=True)
     for abi in options.abi or ['arm64-v8a']:

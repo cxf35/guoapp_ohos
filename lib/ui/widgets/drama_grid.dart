@@ -13,36 +13,77 @@ import 'drama_tile.dart';
 import 'focus_ring.dart';
 import 'motion/motion_widgets.dart';
 
-(int, double, double) _desktopGrid(double width, {bool progress = false}) {
+bool _landscapeAspect(double coverAspect) => coverAspect > 1;
+
+(int, double, double) _desktopGrid(
+  double width, {
+  bool progress = false,
+  double coverAspect = 2 / 3,
+}) {
   final ratio = math.sqrt(width / 1080).clamp(1.0, 1.65);
   final gap = 18.0 * ratio;
-  final target = (progress ? 164.0 : 196.0) * ratio;
+  final landscape = _landscapeAspect(coverAspect);
+  final base = progress
+      ? (landscape ? 236.0 : 164.0)
+      : (landscape ? 300.0 : 196.0);
+  final target = base * ratio;
   final columns = math.max(2, ((width + gap) / target).floor());
   return (columns, gap, (progress ? 22.0 : 24.0) * ratio);
 }
 
-(int, double, double) _gridLayoutFor(FormFactor form, double width) =>
-    switch (form) {
-      FormFactor.phone => (3, 10.0, 22.0),
-      FormFactor.television => (
-        ((width + 20) / 120).floor().clamp(3, 8),
-        20.0,
-        24.0,
-      ),
-      FormFactor.window => _desktopGrid(width),
-      FormFactor.pad => ((width / 180).floor().clamp(4, 9), 18.0, 22.0),
-    };
+(int, double, double) _gridLayoutFor(
+  FormFactor form,
+  double width, {
+  double coverAspect = 2 / 3,
+}) {
+  final landscape = _landscapeAspect(coverAspect);
+  return switch (form) {
+    FormFactor.phone => landscape ? (2, 12.0, 20.0) : (3, 10.0, 22.0),
+    FormFactor.television =>
+      landscape
+          ? (((width + 20) / 200).floor().clamp(2, 6), 20.0, 24.0)
+          : (((width + 20) / 120).floor().clamp(3, 8), 20.0, 24.0),
+    FormFactor.window => _desktopGrid(width, coverAspect: coverAspect),
+    FormFactor.pad =>
+      landscape
+          ? ((width / 260).floor().clamp(2, 6), 18.0, 22.0)
+          : ((width / 180).floor().clamp(4, 9), 18.0, 22.0),
+  };
+}
 
-(int, double, double) _posterGridLayoutFor(FormFactor form, double width) =>
-    switch (form) {
-      FormFactor.phone => (3, 10.0, 20.0),
-      FormFactor.television => (6, 20.0, 24.0),
-      FormFactor.window => _desktopGrid(width, progress: true),
-      FormFactor.pad => (((width + 16) / 136).floor().clamp(1, 99), 16.0, 20.0),
-    };
+(int, double, double) _posterGridLayoutFor(
+  FormFactor form,
+  double width, {
+  double coverAspect = 2 / 3,
+}) {
+  final landscape = _landscapeAspect(coverAspect);
+  return switch (form) {
+    FormFactor.phone => landscape ? (2, 12.0, 20.0) : (3, 10.0, 20.0),
+    FormFactor.television =>
+      landscape
+          ? (((width + 20) / 170).floor().clamp(2, 6), 20.0, 24.0)
+          : (6, 20.0, 24.0),
+    FormFactor.window => _desktopGrid(
+      width,
+      progress: true,
+      coverAspect: coverAspect,
+    ),
+    FormFactor.pad =>
+      landscape
+          ? (((width + 16) / 200).floor().clamp(2, 6), 16.0, 20.0)
+          : (((width + 16) / 136).floor().clamp(1, 99), 16.0, 20.0),
+  };
+}
 
-(int, double, double) _gridLayout(BuildContext context, double width) =>
-    _gridLayoutFor(AppScope.formFactorOf(context), width);
+(int, double, double) _gridLayout(
+  BuildContext context,
+  double width, {
+  double coverAspect = 2 / 3,
+}) => _gridLayoutFor(
+  AppScope.formFactorOf(context),
+  width,
+  coverAspect: coverAspect,
+);
 
 /// 同一网格里所有卡片共用的封面比例；混排时取更高的竖版高度，避免溢出。
 double sharedCoverAspect(Iterable<Drama> dramas) {
@@ -54,8 +95,16 @@ double sharedCoverAspect(Iterable<Drama> dramas) {
   return aspect ?? 2 / 3;
 }
 
-double dramaTileWidth(BuildContext context, double width) {
-  final (columns, spacing, _) = _gridLayout(context, width);
+double dramaTileWidth(
+  BuildContext context,
+  double width, {
+  double coverAspect = 2 / 3,
+}) {
+  final (columns, spacing, _) = _gridLayout(
+    context,
+    width,
+    coverAspect: coverAspect,
+  );
   return (width - (columns - 1) * spacing) / columns;
 }
 
@@ -64,8 +113,12 @@ SliverGridDelegate dramaGridDelegate(
   double width, {
   double coverAspect = 2 / 3,
 }) {
-  final (columns, spacing, runSpacing) = _gridLayout(context, width);
-  final tile = dramaTileWidth(context, width);
+  final (columns, spacing, runSpacing) = _gridLayout(
+    context,
+    width,
+    coverAspect: coverAspect,
+  );
+  final tile = dramaTileWidth(context, width, coverAspect: coverAspect);
   return SliverGridDelegateWithFixedCrossAxisCount(
     crossAxisCount: columns,
     crossAxisSpacing: spacing,
@@ -129,8 +182,8 @@ class AdaptivePosterGridDelegate extends SliverGridDelegate {
   SliverGridLayout getLayout(SliverConstraints constraints) {
     final width = constraints.crossAxisExtent;
     final (columns, spacing, runSpacing) = dramaTile
-        ? _gridLayoutFor(formFactor, width)
-        : _posterGridLayoutFor(formFactor, width);
+        ? _gridLayoutFor(formFactor, width, coverAspect: coverAspect)
+        : _posterGridLayoutFor(formFactor, width, coverAspect: coverAspect);
     columnsRef?.value = columns;
     final usableWidth = math.max(0.0, width - spacing * (columns - 1));
     final tileWidth = usableWidth / columns;
@@ -441,10 +494,14 @@ class _DramaGridSkeletonState extends State<DramaGridSkeleton>
         builder: (context, constraints) {
           final padding = widget.padding;
           final width = constraints.maxWidth - padding.horizontal;
-          final (columns, _, runSpacing) = _gridLayout(context, width);
+          final (columns, _, runSpacing) = _gridLayout(
+            context,
+            width,
+            coverAspect: widget.coverAspect,
+          );
           final extent = DramaTile.extentFor(
             context,
-            dramaTileWidth(context, width),
+            dramaTileWidth(context, width, coverAspect: widget.coverAspect),
             coverAspect: widget.coverAspect,
           );
           final rows = constraints.hasBoundedHeight

@@ -27,6 +27,7 @@ typedef _HeroMetrics = ({
   double meta,
   double button,
   bool detail,
+  bool stacked,
 });
 
 _HeroMetrics _scale(_HeroMetrics base, double k) => (
@@ -45,6 +46,7 @@ _HeroMetrics _scale(_HeroMetrics base, double k) => (
   meta: base.meta * k,
   button: base.button * k,
   detail: base.detail,
+  stacked: base.stacked,
 );
 
 class ExploreHero extends StatelessWidget {
@@ -81,6 +83,7 @@ class ExploreHero extends StatelessWidget {
           meta: 13,
           button: 40,
           detail: false,
+          stacked: false,
         ),
         FormFactor.window => (
           design: 1312,
@@ -95,6 +98,7 @@ class ExploreHero extends StatelessWidget {
           meta: 14,
           button: 40,
           detail: true,
+          stacked: false,
         ),
         FormFactor.pad => (
           design: 914,
@@ -109,6 +113,7 @@ class ExploreHero extends StatelessWidget {
           meta: 14,
           button: 44,
           detail: true,
+          stacked: false,
         ),
         FormFactor.television => (
           design: 844,
@@ -123,11 +128,37 @@ class ExploreHero extends StatelessWidget {
           meta: 14,
           button: 40,
           detail: true,
+          stacked: false,
         ),
       };
 
-  _HeroMetrics _landscapeMetrics(_HeroMetrics base, double ratio) {
-    final width = base.cover.width * 1.35;
+  _HeroMetrics _landscapeMetrics(
+    _HeroMetrics base,
+    double ratio,
+    FormFactor form,
+  ) {
+    if (form == FormFactor.phone) {
+      // 横版海报在手机上改成上图下文：海报铺满卡片宽度，不再挤在左侧。
+      const inset = 14.0;
+      const coverWidth = 358.0 - inset * 2;
+      final coverHeight = coverWidth / ratio;
+      return (
+        design: base.design,
+        height: inset * 2 + coverHeight + 14 + 176,
+        radius: base.radius,
+        padding: const EdgeInsets.all(inset),
+        cover: Size(coverWidth, coverHeight),
+        coverRadius: base.coverRadius,
+        gap: 14,
+        width: null,
+        title: base.title,
+        meta: base.meta,
+        button: base.button,
+        detail: false,
+        stacked: true,
+      );
+    }
+    final width = base.cover.width * 1.5;
     return (
       design: base.design,
       height: base.height,
@@ -141,13 +172,15 @@ class ExploreHero extends StatelessWidget {
       meta: base.meta,
       button: base.button,
       detail: base.detail,
+      stacked: false,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final form = AppScope.formFactorOf(context);
     final base = drama.landscapeCover
-        ? _landscapeMetrics(_metrics(context), drama.coverAspectRatio)
+        ? _landscapeMetrics(_metrics(context), drama.coverAspectRatio, form)
         : _metrics(context);
     final backdrop = CoverBackdrop(
       drama: drama,
@@ -168,8 +201,16 @@ class ExploreHero extends StatelessWidget {
       builder: (context, constraints) {
         final raw = math.max(
           1.0,
-          dramaTileWidth(context, constraints.maxWidth) /
-              dramaTileWidth(context, base.design),
+          dramaTileWidth(
+                context,
+                constraints.maxWidth,
+                coverAspect: drama.coverAspectRatio,
+              ) /
+              dramaTileWidth(
+                context,
+                base.design,
+                coverAspect: drama.coverAspectRatio,
+              ),
         );
         final k = (raw * 100).round() / 100;
         return _HeroScale(k: k, child: body);
@@ -304,6 +345,34 @@ class ExploreHero extends StatelessWidget {
         ),
       ],
     );
+    Widget cover({required bool sized}) => DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(metrics.coverRadius),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x59000000),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: sized
+          ? SizedBox.fromSize(
+              size: metrics.cover,
+              child: DramaCover(
+                drama: drama,
+                radius: metrics.coverRadius,
+                details: false,
+                exploreBlur: true,
+              ),
+            )
+          : DramaCover(
+              drama: drama,
+              radius: metrics.coverRadius,
+              details: false,
+              exploreBlur: true,
+            ),
+    );
     return Semantics(
       container: true,
       label: kicker,
@@ -318,44 +387,34 @@ class ExploreHero extends StatelessWidget {
               backdrop,
               Padding(
                 padding: metrics.padding,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: metrics.gap,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          metrics.coverRadius,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x59000000),
-                            blurRadius: 20,
-                            offset: Offset(0, 8),
+                child: metrics.stacked
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: metrics.gap,
+                        children: [
+                          AspectRatio(
+                            aspectRatio: drama.coverAspectRatio,
+                            child: cover(sized: false),
                           ),
+                          Expanded(child: info),
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: metrics.gap,
+                        children: [
+                          cover(sized: true),
+                          if (metrics.width case final width?)
+                            Flexible(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: width),
+                                child: info,
+                              ),
+                            )
+                          else
+                            Expanded(child: info),
                         ],
                       ),
-                      child: SizedBox.fromSize(
-                        size: metrics.cover,
-                        child: DramaCover(
-                          drama: drama,
-                          radius: metrics.coverRadius,
-                          details: false,
-                          exploreBlur: true,
-                        ),
-                      ),
-                    ),
-                    if (metrics.width case final width?)
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: width),
-                          child: info,
-                        ),
-                      )
-                    else
-                      Expanded(child: info),
-                  ],
-                ),
               ),
             ],
           ),

@@ -609,6 +609,7 @@ class _DetailPageState extends State<DetailPage> {
     final left = padding.left;
     final right = padding.right;
     final drama = details.drama;
+    final landscape = drama.landscapeCover;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: _appBar(details, kToolbarHeight),
@@ -622,7 +623,7 @@ class _DetailPageState extends State<DetailPage> {
             SliverToBoxAdapter(
               child: _withBackdrop(
                 drama,
-                top + 250,
+                top + (landscape ? 380 : 250),
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     20 + left,
@@ -633,16 +634,30 @@ class _DetailPageState extends State<DetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        spacing: 16,
-                        children: [
-                          _cover(drama, m),
-                          Expanded(
-                            child: _enter(0, _followingHeadline(details, m, 0)),
-                          ),
-                        ],
-                      ),
+                      if (landscape) ...[
+                        LayoutBuilder(
+                          builder: (context, constraints) =>
+                              _cover(drama, m, width: constraints.maxWidth),
+                        ),
+                        const SizedBox(height: 14),
+                        _enter(
+                          0,
+                          _followingHeadline(details, m, 0, stacked: true),
+                        ),
+                      ] else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          spacing: 16,
+                          children: [
+                            _cover(drama, m),
+                            Expanded(
+                              child: _enter(
+                                0,
+                                _followingHeadline(details, m, 0),
+                              ),
+                            ),
+                          ],
+                        ),
                       if (_stats(drama, m) case final stats?)
                         Padding(
                           padding: const EdgeInsets.only(top: 14),
@@ -790,7 +805,10 @@ class _DetailPageState extends State<DetailPage> {
       body: LayoutBuilder(
         builder: (context, box) {
           final gutter = (box.maxWidth * .032).clamp(24.0, 64.0);
-          final cover = (box.maxWidth * .15).clamp(150.0, 236.0);
+          final landscape = drama.landscapeCover;
+          final cover = landscape
+              ? (box.maxWidth * .24).clamp(240.0, 420.0)
+              : (box.maxWidth * .15).clamp(150.0, 236.0);
           final separate = box.maxWidth >= 1180 && synopsis != null;
           final info = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -828,7 +846,7 @@ class _DetailPageState extends State<DetailPage> {
           );
           return _withBackdrop(
             drama,
-            cover * 1.5 + 180,
+            cover * (landscape ? 1.0 : 1.5) + 180,
             SafeArea(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 40),
@@ -960,22 +978,31 @@ class _DetailPageState extends State<DetailPage> {
     const gap = 32.0;
     const side = 380.0;
     final drama = details.drama;
+    final landscape = drama.landscapeCover;
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 18,
-          children: [
-            _cover(drama, m),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: _enter(0, _followingHeadline(details, m, 4)),
+        if (landscape) ...[
+          LayoutBuilder(
+            builder: (context, constraints) =>
+                _cover(drama, m, width: math.min(constraints.maxWidth, 420)),
+          ),
+          const SizedBox(height: 14),
+          _enter(0, _followingHeadline(details, m, 4, stacked: true)),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 18,
+            children: [
+              _cover(drama, m),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: _enter(0, _followingHeadline(details, m, 4)),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         if (_stats(drama, m) case final stats?)
           Padding(padding: EdgeInsets.only(top: 16), child: _enter(1, stats)),
         if (_tags(drama, m) case final tags?)
@@ -1044,7 +1071,7 @@ class _DetailPageState extends State<DetailPage> {
           return SingleChildScrollView(
             child: _withBackdrop(
               drama,
-              top + 336,
+              top + (landscape ? 430 : 336),
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   inset + left,
@@ -1063,7 +1090,7 @@ class _DetailPageState extends State<DetailPage> {
         }
         return _withBackdrop(
           drama,
-          top + 336,
+          top + (landscape ? 430 : 336),
           Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1195,7 +1222,7 @@ class _DetailPageState extends State<DetailPage> {
     if (width != null) {
       size = Size(width, width / drama.coverAspectRatio);
     } else if (drama.landscapeCover) {
-      final coverWidth = m == _phone ? 176.0 : m.cover.width * 1.35;
+      final coverWidth = m == _phone ? 220.0 : m.cover.width * 1.35;
       size = Size(coverWidth, coverWidth / drama.coverAspectRatio);
     } else {
       size = m.cover;
@@ -1330,26 +1357,32 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  Widget _followingHeadline(DramaDetails details, _Metrics m, double top) =>
-      ConstrainedBox(
-        constraints: BoxConstraints(minHeight: m.cover.height - top),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _headline(details, m, spacing: m == _phone ? 6 : 8),
-            Padding(
-              padding: EdgeInsets.only(top: m == _phone ? 8 : 12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [..._followActions(details.drama, m)],
-              ),
-            ),
-          ],
+  Widget _followingHeadline(
+    DramaDetails details,
+    _Metrics m,
+    double top, {
+    bool stacked = false,
+  }) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: stacked ? 0 : m.cover.height - top),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: stacked
+          ? MainAxisAlignment.start
+          : MainAxisAlignment.spaceBetween,
+      children: [
+        _headline(details, m, spacing: m == _phone ? 6 : 8),
+        Padding(
+          padding: EdgeInsets.only(top: m == _phone ? 8 : 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [..._followActions(details.drama, m)],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget? _stats(Drama drama, _Metrics m) {
     final stats = [

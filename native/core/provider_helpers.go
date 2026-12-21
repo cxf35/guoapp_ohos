@@ -373,6 +373,15 @@ func MergeDramaMetadata(base, extra Drama) Drama {
 	if strings.TrimSpace(base.Heat) == "" {
 		base.Heat = extra.Heat
 	}
+	if strings.TrimSpace(base.LikeCount) == "" {
+		base.LikeCount = extra.LikeCount
+	}
+	if strings.TrimSpace(base.FavoriteCount) == "" {
+		base.FavoriteCount = extra.FavoriteCount
+	}
+	if strings.TrimSpace(base.CommentCount) == "" {
+		base.CommentCount = extra.CommentCount
+	}
 	if strings.TrimSpace(base.OnlineDate) == "" {
 		base.OnlineDate = extra.OnlineDate
 	}

@@ -191,6 +191,23 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     });
   }
 
+  void _hideChrome() {
+    _idleTimer?.cancel();
+    setState(() {
+      _idle = true;
+      _quietSwitch = false;
+    });
+  }
+
+  void _tapScreen() {
+    if (_session.locked) return;
+    if (_chromeShown) {
+      _hideChrome();
+    } else {
+      setState(_wake);
+    }
+  }
+
   bool get _chromeShown =>
       !_session.locked &&
       (!_session.store.playbackPreferences.autoHideControls ||
@@ -645,9 +662,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
               child: LayoutBuilder(
                 builder: (context, constraints) => GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _pinching || _session.locked
-                      ? null
-                      : session.togglePlayback,
+                  onTap: _pinching || _session.locked ? null : _tapScreen,
                   onLongPressStart: _pinching || _session.locked
                       ? null
                       : (details) => _pressStart(details, constraints.maxWidth),
@@ -743,14 +758,28 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                     ),
                   ),
                 ),
+              if (_hasSocialData(session.detail.drama))
+                Positioned(
+                  key: const ValueKey('social-rail'),
+                  right: right + 6,
+                  bottom: bottom + 132,
+                  child: IgnorePointer(child: _socialRail(session.detail.drama)),
+                ),
             ],
           ),
         ),
         Center(
           child: FadePresence(
             scaleFrom: .8,
-            child: session.ready && session.paused
-                ? IgnorePointer(
+            child: session.ready && session.error == null && _chromeShown
+                ? GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: session.locked
+                        ? null
+                        : () {
+                            setState(_wake);
+                            session.togglePlayback();
+                          },
                     child: Container(
                       width: 72,
                       height: 72,
@@ -759,7 +788,9 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.play_arrow_rounded,
+                        session.paused
+                            ? Icons.play_arrow_rounded
+                            : Icons.pause_rounded,
                         size: 44,
                         color: Colors.white.withValues(alpha: .9),
                       ),
@@ -792,7 +823,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
             height: bottom,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: session.locked ? null : session.togglePlayback,
+              onTap: session.locked ? null : _tapScreen,
               onVerticalDragStart: session.locked ? null : (_) {},
             ),
           ),
@@ -985,6 +1016,60 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         if (!desktopPlatform) PlayerLockButton(locked: false, onPressed: _lock),
       ],
     );
+  }
+
+  bool _hasSocialData(Drama drama) =>
+      drama.likeCount.isNotEmpty ||
+      drama.favoriteCount.isNotEmpty ||
+      drama.commentCount.isNotEmpty;
+
+  String _formatCount(String raw) {
+    final text = raw.trim();
+    final value = int.tryParse(text);
+    if (value == null || value < 0) return text;
+    String scaled(double number) {
+      final fixed = number.toStringAsFixed(1);
+      return fixed.endsWith('.0')
+          ? fixed.substring(0, fixed.length - 2)
+          : fixed;
+    }
+
+    if (value >= 100000000) return '${scaled(value / 100000000)}亿';
+    if (value >= 10000) return '${scaled(value / 10000)}万';
+    return '$value';
+  }
+
+  Widget _socialRail(Drama drama) {
+    const shadow = [Shadow(color: Color(0x88000000), blurRadius: 6)];
+    Widget item(IconData icon, String count, String label) => Semantics(
+      label: '$label ${_formatCount(count)}',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 30, color: Colors.white, shadows: shadow),
+          const SizedBox(height: 2),
+          Text(
+            _formatCount(count),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              shadows: shadow,
+            ),
+          ),
+        ],
+      ),
+    );
+    final items = [
+      if (drama.likeCount.isNotEmpty)
+        item(Icons.favorite_border_rounded, drama.likeCount, tr('点赞')),
+      if (drama.favoriteCount.isNotEmpty)
+        item(Icons.star_border_rounded, drama.favoriteCount, tr('收藏')),
+      if (drama.commentCount.isNotEmpty)
+        item(Icons.chat_bubble_outline_rounded, drama.commentCount, tr('评论')),
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(mainAxisSize: MainAxisSize.min, spacing: 14, children: items);
   }
 
   Widget _seekBubble(double value) => Container(

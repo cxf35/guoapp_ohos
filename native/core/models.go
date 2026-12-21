@@ -49,6 +49,9 @@ type Drama struct {
 	Score             string             `json:"score,omitempty"`
 	Views             string             `json:"views,omitempty"`
 	Heat              string             `json:"heat,omitempty"`
+	LikeCount         string             `json:"likeCount,omitempty"`
+	FavoriteCount     string             `json:"favoriteCount,omitempty"`
+	CommentCount      string             `json:"commentCount,omitempty"`
 	OnlineDate        string             `json:"onlineDate,omitempty"`
 	Tags              []string           `json:"tags,omitempty"`
 	ReleaseStatus     string             `json:"releaseStatus,omitempty"`

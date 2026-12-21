@@ -87,6 +87,9 @@ bool _sameDrama(Drama a, Drama b) =>
         a.vipStatus == b.vipStatus &&
         a.heat == b.heat &&
         a.views == b.views &&
+        a.likeCount == b.likeCount &&
+        a.favoriteCount == b.favoriteCount &&
+        a.commentCount == b.commentCount &&
         a.onlineDate == b.onlineDate &&
         a.score == b.score &&
         a.releaseStatus == b.releaseStatus &&

@@ -171,6 +171,9 @@ class Drama {
     bool? vip,
     this.heat = '',
     this.views = '',
+    this.likeCount = '',
+    this.favoriteCount = '',
+    this.commentCount = '',
     this.onlineDate = '',
     this.score = '',
     this.tags = const [],
@@ -189,6 +192,9 @@ class Drama {
   bool get vip => vipStatus == true;
   final String heat;
   final String views;
+  final String likeCount;
+  final String favoriteCount;
+  final String commentCount;
   final String onlineDate;
   final String score;
   final List<String> tags;
@@ -218,6 +224,9 @@ class Drama {
         : null,
     heat: json['heat']?.toString() ?? '',
     views: json['views']?.toString() ?? '',
+    likeCount: json['likeCount']?.toString() ?? '',
+    favoriteCount: json['favoriteCount']?.toString() ?? '',
+    commentCount: json['commentCount']?.toString() ?? '',
     onlineDate: json['onlineDate'] as String? ?? '',
     score: json['score'] as String? ?? '',
     tags: (json['tags'] as List? ?? const []).whereType<String>().toList(),
@@ -237,6 +246,9 @@ class Drama {
     'vip': vipStatus,
     'heat': heat,
     'views': views,
+    'likeCount': likeCount,
+    'favoriteCount': favoriteCount,
+    'commentCount': commentCount,
     'onlineDate': onlineDate,
     'score': score,
     'tags': tags,
@@ -277,6 +289,13 @@ class Drama {
       vip: fresh.vipStatus ?? vipStatus,
       heat: fresh.heat.isEmpty ? heat : fresh.heat,
       views: fresh.views.isEmpty ? views : fresh.views,
+      likeCount: fresh.likeCount.isEmpty ? likeCount : fresh.likeCount,
+      favoriteCount: fresh.favoriteCount.isEmpty
+          ? favoriteCount
+          : fresh.favoriteCount,
+      commentCount: fresh.commentCount.isEmpty
+          ? commentCount
+          : fresh.commentCount,
       onlineDate: fresh.onlineDate.isEmpty ? onlineDate : fresh.onlineDate,
       score: fresh.score.isEmpty ? score : fresh.score,
       tags: fresh.tags.isEmpty ? tags : fresh.tags,

@@ -63,6 +63,9 @@ type LibraryDrama struct {
 	VIP            *bool    `json:"vip"`
 	Heat           string   `json:"heat,omitempty"`
 	Views          string   `json:"views,omitempty"`
+	LikeCount      string   `json:"likeCount,omitempty"`
+	FavoriteCount  string   `json:"favoriteCount,omitempty"`
+	CommentCount   string   `json:"commentCount,omitempty"`
 	OnlineDate     string   `json:"onlineDate,omitempty"`
 	Score          string   `json:"score,omitempty"`
 	Tags           []string `json:"tags,omitempty"`
@@ -252,8 +255,23 @@ func NativeNormalize(drama Drama) LibraryDrama {
 	return LibraryDrama{MetadataSchema: 1, ID: drama.ID, Source: source, SourceID: sourceID, Title: drama.DisplayTitle(),
 		Description: FirstNonEmpty(drama.Desc, drama.Intro), Cover: cover, Episodes: episodes,
 		Category: nativeDramaCategory(drama), VIP: drama.VIP,
-		Heat: drama.Heat, Views: drama.Views, OnlineDate: ProviderReleaseDate(drama.OnlineDate), Score: NativeDramaScore(drama.Score),
+		Heat: drama.Heat, Views: drama.Views,
+		LikeCount: nativeCountText(drama.LikeCount), FavoriteCount: nativeCountText(drama.FavoriteCount), CommentCount: nativeCountText(drama.CommentCount),
+		OnlineDate: ProviderReleaseDate(drama.OnlineDate), Score: NativeDramaScore(drama.Score),
 		Tags: append([]string(nil), drama.Tags...), ReleaseStatus: drama.ReleaseStatus, Badge: drama.Badge}
+}
+
+func nativeCountText(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" || len(value) > 12 {
+		return ""
+	}
+	for _, digit := range value {
+		if digit < '0' || digit > '9' {
+			return ""
+		}
+	}
+	return value
 }
 
 func NativeDramaScore(score string) string {

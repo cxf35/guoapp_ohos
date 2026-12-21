@@ -328,6 +328,15 @@ func MergeNativeDrama(previous, fresh LibraryDrama) LibraryDrama {
 	if fresh.Badge == "" {
 		fresh.Badge = previous.Badge
 	}
+	if fresh.LikeCount == "" {
+		fresh.LikeCount = previous.LikeCount
+	}
+	if fresh.FavoriteCount == "" {
+		fresh.FavoriteCount = previous.FavoriteCount
+	}
+	if fresh.CommentCount == "" {
+		fresh.CommentCount = previous.CommentCount
+	}
 	return fresh
 }
 

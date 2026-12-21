@@ -3,23 +3,34 @@ package core
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
 type moduleTestHost struct {
 	Host
-	requests []HTTPRequest
-	state    map[string][]byte
+	requests        []HTTPRequest
+	state           map[string][]byte
+	resolveRedirect func(context.Context, string) (string, error)
 }
 
 func (host *moduleTestHost) Fetch(_ context.Context, request HTTPRequest) (HTTPResponse, error) {
 	host.requests = append(host.requests, request)
-	return HTTPResponse{Status: 200, Header: map[string][]string{"X-Test": {"yes"}}, Body: []byte("pong " + string(request.Body))}, nil
+	return HTTPResponse{Status: 200, Header: map[string][]string{"X-Test": {"yes"}}, Body: []byte("pong " + string(request.Body)), URL: request.URL}, nil
+}
+
+func (host *moduleTestHost) ResolveRedirect(ctx context.Context, raw string) (string, error) {
+	if host.resolveRedirect != nil {
+		return host.resolveRedirect(ctx, raw)
+	}
+	return raw, nil
 }
 
 func (host *moduleTestHost) LoadState(name string) ([]byte, error) { return host.state[name], nil }
@@ -219,6 +230,25 @@ module.exports = {
 	}
 	if _, err := account.Account(context.Background(), "again", nil); err != nil {
 		t.Fatalf("exclusive lock was not released: %v", err)
+	}
+}
+
+func TestModuleSourceUnavailableError(t *testing.T) {
+	directory := writeTestModule(t, `{"id":"unavailabletest","name":"不可用测试","runtime":"js","api":1,"adult":false}`, `
+module.exports = {
+  detail() {
+    const failure = new Error("剧集已下架或不存在");
+    failure.sourceUnavailable = true;
+    throw failure;
+  },
+};`)
+	module, err := readModule(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = module.provider(&moduleTestHost{}).Detail(context.Background(), "x")
+	if !errors.Is(err, ErrSourceUnavailable) || err.Error() != "剧集已下架或不存在" {
+		t.Fatalf("unavailable error = %v", err)
 	}
 }
 
@@ -454,5 +484,200 @@ func TestLoadModulesRegistersAndReplaces(t *testing.T) {
 	second, ok := downloader.provider("jsexample")
 	if !ok || second == first {
 		t.Fatal("reload did not replace the provider")
+	}
+}
+
+func TestDownloaderResolveRedirectAndFetchURL(t *testing.T) {
+	var externalHits atomic.Int32
+	external := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		externalHits.Add(1)
+		writer.WriteHeader(http.StatusOK)
+	}))
+	defer external.Close()
+
+	var seenUA atomic.Value
+	origin := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		seenUA.Store(request.Header.Get("User-Agent"))
+		switch request.URL.Path {
+		case "/sign/1":
+			http.Redirect(writer, request, external.URL+"/video/1.ts", http.StatusFound)
+		case "/hop1":
+			http.Redirect(writer, request, "/hop2", http.StatusFound)
+		case "/hop2":
+			writer.WriteHeader(http.StatusOK)
+		case "/loop":
+			http.Redirect(writer, request, "/loop", http.StatusFound)
+		case "/badscheme":
+			writer.Header().Set("Location", "file:///etc/passwd")
+			writer.WriteHeader(http.StatusFound)
+		case "/forbidden":
+			writer.WriteHeader(http.StatusForbidden)
+		case "/fetch-redirect":
+			http.Redirect(writer, request, "/fetch-final", http.StatusFound)
+		case "/fetch-final":
+			_, _ = writer.Write([]byte("ok"))
+		default:
+			writer.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer origin.Close()
+
+	downloader := &Downloader{client: origin.Client()}
+	ctx := context.Background()
+
+	got, err := downloader.ResolveRedirect(ctx, origin.URL+"/sign/1")
+	if err != nil || got != external.URL+"/video/1.ts" {
+		t.Fatalf("cross-host redirect = %q, %v", got, err)
+	}
+	if externalHits.Load() != 0 {
+		t.Fatalf("cross-host redirect probed external target %d times", externalHits.Load())
+	}
+	if ua, _ := seenUA.Load().(string); ua != UserAgent {
+		t.Fatalf("resolve redirect User-Agent = %q, want %q", ua, UserAgent)
+	}
+	if got, err := downloader.ResolveRedirect(ctx, origin.URL+"/hop1"); err != nil || got != origin.URL+"/hop2" {
+		t.Fatalf("same-host redirect = %q, %v", got, err)
+	}
+	for _, path := range []string{"/forbidden", "/loop", "/badscheme"} {
+		if got, err := downloader.ResolveRedirect(ctx, origin.URL+path); err == nil {
+			t.Fatalf("%s unexpectedly succeeded with %q", path, got)
+		}
+	}
+	response, err := downloader.Fetch(ctx, HTTPRequest{Label: "测试", Method: http.MethodGet, URL: origin.URL + "/fetch-redirect", FollowRedirects: true})
+	if err != nil || response.URL != origin.URL+"/fetch-final" || string(response.Body) != "ok" {
+		t.Fatalf("fetch redirect = %+v, %v", response, err)
+	}
+}
+
+func TestModuleHostResolveRedirectsAndFetchURL(t *testing.T) {
+	directory := writeTestModule(t, `{"id":"redirecttest","name":"跳转测试","runtime":"js","api":1,"adult":false,"hosts":["gate.example.invalid"]}`, `
+module.exports = {
+  categories() {
+    const response = host.fetch({ url: "https://gate.example.invalid/start" });
+    const list = host.resolveRedirects([
+      "https://gate.example.invalid/ok",
+      "https://gate.example.invalid/fail",
+    ]);
+    return [{ id: response.url, name: list.join("|") }];
+  },
+  catalogPage(page, category) {
+    if (category === "too-many") {
+      const urls = [];
+      for (let i = 0; i < 600; i++) urls.push("https://gate.example.invalid/" + i);
+      host.resolveRedirects(urls);
+    } else {
+      host.resolveRedirects([category]);
+    }
+    return { items: [], hasMore: false };
+  },
+};`)
+	module, err := readModule(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := &moduleTestHost{
+		resolveRedirect: func(_ context.Context, raw string) (string, error) {
+			if strings.HasSuffix(raw, "/ok") {
+				return "https://cdn.example.invalid/seg.ts", nil
+			}
+			return "", errors.New("HTTP 403")
+		},
+	}
+	p := module.provider(host)
+	ctx := context.Background()
+
+	categories, err := p.Categories(ctx, false)
+	want := "https://cdn.example.invalid/seg.ts|https://gate.example.invalid/fail"
+	if err != nil || len(categories) != 1 || categories[0].ID != "https://gate.example.invalid/start" || categories[0].Name != want {
+		t.Fatalf("categories = %+v, %v", categories, err)
+	}
+	if _, _, err := p.CatalogPage(ctx, 1, "https://other.example.invalid/x"); err == nil {
+		t.Fatal("undeclared host was allowed in resolveRedirects")
+	}
+	if _, _, err := p.CatalogPage(ctx, 1, "too-many"); err == nil {
+		t.Fatal("oversized redirect batch was allowed")
+	}
+}
+
+func TestModuleSearchCategoriesValidationAndDispatch(t *testing.T) {
+	invalidManifests := []string{
+		`{"id":"badsc1","name":"缺搜索能力","runtime":"js","api":1,"adult":false,"searchCategories":[{"id":"novel","name":"小说"}]}`,
+		`{"id":"badsc2","name":"重复分类","runtime":"js","api":1,"adult":false,"capabilities":["search"],"searchCategories":[{"id":"novel","name":"小说"},{"id":"novel","name":"小说2"}]}`,
+		`{"id":"badsc3","name":"非法标识","runtime":"js","api":1,"adult":false,"capabilities":["search"],"searchCategories":[{"id":"bad|id","name":"非法"}]}`,
+	}
+	for _, raw := range invalidManifests {
+		if _, _, err := parseModuleManifest([]byte(raw)); err == nil {
+			t.Fatalf("expected manifest error for %s", raw)
+		}
+	}
+
+	directory := writeTestModule(t, `{"id":"searchcattest","name":"分类搜索测试","runtime":"js","api":1,"adult":false,"capabilities":["search"],"searchCategories":[{"id":"listen","name":"听书"},{"id":"novel","name":"小说"}]}`, `
+module.exports = {
+  categories() { return [{ id: "drama", name: "短剧" }]; },
+  validCategory(category) { return category === "drama"; },
+  catalogPage() { return { items: [], hasMore: false }; },
+  search(page, query, category) {
+    return {
+      items: [{ id: host.dramaId(query + ":" + (category || "all")), title: String(arguments.length) + ":" + (category || "all") }],
+      hasMore: false,
+      warning: category ? "cat:" + category : "",
+    };
+  },
+  detail() { return { drama: { id: host.dramaId("x"), title: "x" }, chapters: [] }; },
+  resolveMedia() { return { url: "https://example.invalid/a.mp4" }; },
+};`)
+	module, err := readModule(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor := module.descriptor()
+	if len(descriptor.SearchCategories) != 2 || descriptor.SearchCategories[0].ID != "listen" || descriptor.SearchCategories[1].ID != "novel" {
+		t.Fatalf("descriptor.SearchCategories = %+v", descriptor.SearchCategories)
+	}
+	p := module.provider(&moduleTestHost{state: map[string][]byte{}})
+	searcher, ok := providerAs[CategorySearcher](p)
+	if !ok {
+		t.Fatal("search capability does not expose CategorySearcher")
+	}
+	ctx := context.Background()
+	items, _, warning, err := searcher.SearchInCategory(ctx, 1, "斗破", "")
+	if err != nil || warning != "" || len(items) != 1 || items[0].Title != "2:all" {
+		t.Fatalf("default search = %+v, %q, %v", items, warning, err)
+	}
+	items, _, warning, err = searcher.SearchInCategory(ctx, 1, "斗破", "novel")
+	if err != nil || warning != "cat:novel" || len(items) != 1 || items[0].Title != "3:novel" {
+		t.Fatalf("category search = %+v, %q, %v", items, warning, err)
+	}
+
+	Register(descriptor, func(Host) Provider { return p })
+	t.Cleanup(func() { Unregister(descriptor.ID) })
+	if !ValidNativeSearchCategory(descriptor.ID, "") || !ValidNativeSearchCategory(descriptor.ID, "novel") || ValidNativeSearchCategory(descriptor.ID, "drama") {
+		t.Fatalf("ValidNativeSearchCategory unexpected results")
+	}
+	if !ValidNativeCategory(descriptor.ID, "drama") || ValidNativeCategory(descriptor.ID, "novel") {
+		t.Fatalf("ValidNativeCategory unexpected results")
+	}
+
+	engine := &nativeEngine{
+		downloader: &Downloader{providers: map[string]Provider{descriptor.ID: p}},
+		covers:     newNativeCoverCache(t.TempDir(), nil),
+	}
+	foundSource := false
+	for _, info := range engine.sourceList() {
+		if info.ID == descriptor.ID {
+			foundSource = true
+			if len(info.SearchCategories) != 2 || info.SearchCategories[0].ID != "listen" || info.SearchCategories[1].ID != "novel" {
+				t.Fatalf("sourceList SearchCategories = %+v", info.SearchCategories)
+			}
+		}
+	}
+	if !foundSource {
+		t.Fatalf("sourceList missing %s", descriptor.ID)
+	}
+	if res, err := engine.nativeCatalog(ctx, nativeInput{Source: descriptor.ID, Query: "斗破", Category: "novel", Page: 1}); err != nil || len(res.Items) != 1 || res.Items[0].Title != "3:novel" {
+		t.Fatalf("nativeCatalog search category = %+v, %v", res, err)
+	}
+	if _, err := engine.nativeCatalog(ctx, nativeInput{Source: descriptor.ID, Query: "斗破", Category: "drama", Page: 1}); err == nil {
+		t.Fatal("nativeCatalog unexpectedly accepted discover-only category during search")
 	}
 }

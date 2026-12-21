@@ -2,9 +2,15 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+// 上游 vendored 版 media_kit_video 已导出 Wakelock；鸿蒙版走 dependency_overrides 的 ErBWs git 源未导出，这里直接引入。
+import 'package:media_kit_video/src/utils/wakelock.dart';
 
 import '../../android_exo_player.dart';
 import '../../playback_preferences.dart';
@@ -40,48 +46,10 @@ class PlayerVideo extends StatelessWidget {
     final controller = handle.video(player);
     final Widget video;
     if (platform is AndroidExoPlayer) {
-      video = ListenableBuilder(
-        listenable: Listenable.merge([platform.textureId, platform.videoCrop]),
-        builder: (context, _) {
-          final textureId = platform.textureId.value;
-          if (textureId == null) return const ColoredBox(color: Colors.black);
-          final rotation = player.state.videoParams.rotate ?? 0;
-          final crop = platform.videoCrop.value;
-          final texture = Texture(
-            textureId: textureId,
-            filterQuality: FilterQuality.low,
-          );
-          Widget content = texture;
-          if (crop.left > 0 ||
-              crop.top > 0 ||
-              crop.right < 1 ||
-              crop.bottom < 1) {
-            final widthFactor = (crop.right - crop.left).clamp(0.01, 1.0);
-            final heightFactor = (crop.bottom - crop.top).clamp(0.01, 1.0);
-            content = ClipRect(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth / widthFactor;
-                  final height = constraints.maxHeight / heightFactor;
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        left: -crop.left * width,
-                        top: -crop.top * height,
-                        width: width,
-                        height: height,
-                        child: texture,
-                      ),
-                    ],
-                  );
-                },
-              ),
-            );
-          }
-          if (rotation % 360 == 0) return content;
-          return RotatedBox(quarterTurns: (rotation ~/ 90) % 4, child: content);
-        },
+      video = _ExoVideo(
+        session: handle.session,
+        player: player,
+        platform: platform,
       );
     } else if (controller != null) {
       video = Video(
@@ -107,15 +75,26 @@ class PlayerVideo extends StatelessWidget {
             final size = source == null || !box.isFinite || box.isEmpty
                 ? box
                 : fit.size(box, source, ratio);
-            final sized = ClipRect(
-              child: OverflowBox(
-                minWidth: size.width,
-                maxWidth: size.width,
-                minHeight: size.height,
-                maxHeight: size.height,
-                child: video,
-              ),
-            );
+            final fits =
+                size.width <= box.width + 0.5 &&
+                size.height <= box.height + 0.5;
+            final sized = fits
+                ? Center(
+                    child: SizedBox(
+                      width: size.width,
+                      height: size.height,
+                      child: video,
+                    ),
+                  )
+                : ClipRect(
+                    child: OverflowBox(
+                      minWidth: size.width,
+                      maxWidth: size.width,
+                      minHeight: size.height,
+                      maxHeight: size.height,
+                      child: video,
+                    ),
+                  );
             final output = size * ratio;
             if (!Platform.isWindows ||
                 controller == null ||
@@ -128,6 +107,196 @@ class PlayerVideo extends StatelessWidget {
               box: output,
               child: sized,
             );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ExoVideo extends StatefulWidget {
+  const _ExoVideo({
+    required this.session,
+    required this.player,
+    required this.platform,
+  });
+
+  final PlaybackSession session;
+  final Player player;
+  final AndroidExoPlayer platform;
+
+  @override
+  State<_ExoVideo> createState() => _ExoVideoState();
+}
+
+class _ExoVideoState extends State<_ExoVideo> {
+  final _wakelock = Wakelock();
+  final _subscriptions = <StreamSubscription<dynamic>>[];
+  bool? _wakelockActive;
+  late Listenable _surfaceListenable = _buildSurfaceListenable();
+
+  Listenable _buildSurfaceListenable() => Listenable.merge([
+    widget.platform.surfaceViewId,
+    widget.platform.textureId,
+    widget.platform.videoCrop,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _bind();
+  }
+
+  @override
+  void didUpdateWidget(_ExoVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.platform != widget.platform) {
+      _surfaceListenable = _buildSurfaceListenable();
+    }
+    if (oldWidget.player != widget.player ||
+        oldWidget.session != widget.session) {
+      _unbind(oldWidget.session);
+      _bind();
+    }
+  }
+
+  @override
+  void dispose() {
+    _unbind(widget.session);
+    if (_wakelockActive != false) {
+      _wakelockActive = false;
+      _wakelock.disable();
+    }
+    super.dispose();
+  }
+
+  void _bind() {
+    widget.session.addListener(_syncWakelock);
+    final stream = widget.player.stream;
+    _subscriptions.addAll([
+      stream.playing.listen((_) => _syncWakelock()),
+      stream.buffering.listen((_) => _syncWakelock()),
+      stream.completed.listen((_) => _syncWakelock()),
+    ]);
+    _syncWakelock();
+  }
+
+  void _unbind(PlaybackSession session) {
+    session.removeListener(_syncWakelock);
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _subscriptions.clear();
+  }
+
+  void _syncWakelock() {
+    final state = widget.player.state;
+    final session = widget.session;
+    final active =
+        state.playing ||
+        (widget.player == session.player &&
+            !session.paused &&
+            session.error == null &&
+            state.buffering &&
+            !state.completed);
+    if (active == _wakelockActive) return;
+    _wakelockActive = active;
+    if (active) {
+      _wakelock.enable();
+    } else {
+      _wakelock.disable();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final platform = widget.platform;
+    return ListenableBuilder(
+      listenable: _surfaceListenable,
+      builder: (context, _) {
+        final surfaceViewId = platform.surfaceViewId.value;
+        if (surfaceViewId != null) {
+          return _ExoSurfaceView(
+            key: ValueKey(surfaceViewId),
+            playerId: surfaceViewId,
+          );
+        }
+        final textureId = platform.textureId.value;
+        if (textureId == null) return const ColoredBox(color: Colors.black);
+        final rotation = widget.player.state.videoParams.rotate ?? 0;
+        final crop = platform.videoCrop.value;
+        final texture = Texture(
+          textureId: textureId,
+          filterQuality: FilterQuality.low,
+        );
+        Widget content = texture;
+        if (crop.left > 0 ||
+            crop.top > 0 ||
+            crop.right < 1 ||
+            crop.bottom < 1) {
+          final widthFactor = (crop.right - crop.left).clamp(0.01, 1.0);
+          final heightFactor = (crop.bottom - crop.top).clamp(0.01, 1.0);
+          content = ClipRect(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth / widthFactor;
+                final height = constraints.maxHeight / heightFactor;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: -crop.left * width,
+                      top: -crop.top * height,
+                      width: width,
+                      height: height,
+                      child: texture,
+                    ),
+                  ],
+                );
+              },
+            ),
+          );
+        }
+        if (rotation % 360 == 0) return content;
+        return RotatedBox(quarterTurns: (rotation ~/ 90) % 4, child: content);
+      },
+    );
+  }
+}
+
+class _ExoSurfaceView extends StatelessWidget {
+  const _ExoSurfaceView({super.key, required this.playerId});
+
+  static const _viewType = 'duanju/exo_surface_view';
+
+  final int playerId;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ExcludeFocus(
+        child: PlatformViewLink(
+          viewType: _viewType,
+          surfaceFactory: (context, controller) => AndroidViewSurface(
+            controller: controller as AndroidViewController,
+            gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+            hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+          ),
+          onCreatePlatformView: (params) {
+            final controller = PlatformViewsService.initExpensiveAndroidView(
+              id: params.id,
+              viewType: _viewType,
+              layoutDirection:
+                  Directionality.maybeOf(context) ?? TextDirection.ltr,
+              creationParams: <String, Object>{'playerId': playerId},
+              creationParamsCodec: const StandardMessageCodec(),
+              onFocus: () => params.onFocusChanged(true),
+            );
+            controller.addOnPlatformViewCreatedListener(
+              params.onPlatformViewCreated,
+            );
+            unawaited(controller.create());
+            return controller;
           },
         ),
       ),

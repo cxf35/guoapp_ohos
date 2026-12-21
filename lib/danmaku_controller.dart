@@ -36,14 +36,14 @@ class DanmakuController extends ChangeNotifier {
   DanmakuMerge _merge = DanmakuMerge.ten;
   List<String> _words = const [];
   List<String> _normalizedWords = const [];
+  bool _blockEnabled = true;
   int _blocked = 0;
   DateTime? _anchorTime;
   int _anchorPosition = 0;
   double _anchorRate = 1;
   bool _anchorMoving = false;
 
-  bool get supported =>
-      _plan != null && _plan!.session.isNotEmpty && _plan!.danmakuId.isNotEmpty;
+  bool get supported => _plan?.hasDanmaku ?? false;
   bool get visible =>
       !_closed &&
       supported &&
@@ -57,6 +57,7 @@ class DanmakuController extends ChangeNotifier {
   bool get loading => _pendingStart != null;
   bool get canRetry => visible && _failures.isNotEmpty;
   List<String> get blockedWords => _words;
+  bool get blockEnabled => _blockEnabled;
   DanmakuMerge get mergeWindow => _merge;
   int get itemCount => items.fold<int>(0, (total, item) => total + item.count);
   int get blockedCount => _blocked;
@@ -110,8 +111,20 @@ class DanmakuController extends ChangeNotifier {
     _normalizedWords = List.unmodifiable(
       next.map(normalizedSearchText).where((word) => word.isNotEmpty),
     );
-    _rebuildItems();
-    _resetMotion();
+    if (_blockEnabled) {
+      _rebuildItems();
+      _resetMotion();
+    }
+    notifyListeners();
+  }
+
+  void setBlockEnabled(bool enabled) {
+    if (_closed || _blockEnabled == enabled) return;
+    _blockEnabled = enabled;
+    if (_normalizedWords.isNotEmpty) {
+      _rebuildItems();
+      _resetMotion();
+    }
     notifyListeners();
   }
 
@@ -135,9 +148,32 @@ class DanmakuController extends ChangeNotifier {
   }) {
     if (_closed) return;
     final wasVisible = visible, wasMoving = moving;
+    final wasCanRetry = canRetry;
     final previousRate = rate;
+    final previousDataRevision = dataRevision;
+    final previousPending = _pendingStart;
     final nextPosition = position.inMilliseconds.clamp(0, danmakuMaxDurationMs);
     final nextDuration = duration.inMilliseconds;
+    final normalizedDuration =
+        nextDuration > 0 && nextDuration <= danmakuMaxDurationMs
+        ? nextDuration
+        : 0;
+    final nextRate = speed.isFinite && speed > 0 ? speed : 1.0;
+    if (!_enabled || !supported) {
+      if (!_seeking) positionMs = nextPosition;
+      durationMs = normalizedDuration;
+      rate = nextRate;
+      _playing = playing;
+      _buffering = buffering;
+      _foreground = foreground;
+      _available = available;
+      if (wasVisible) {
+        _cancel();
+        _resetMotion();
+        notifyListeners();
+      }
+      return;
+    }
     final elapsed = _anchorTime == null
         ? 0
         : _now()
@@ -147,7 +183,7 @@ class DanmakuController extends ChangeNotifier {
     final expected =
         _anchorPosition + (_anchorMoving ? elapsed * _anchorRate : 0);
     final drift = !_seeking && (nextPosition - expected).abs() > 600;
-    final durationChanged = nextDuration != durationMs && durationMs > 0;
+    final durationChanged = normalizedDuration != durationMs && durationMs > 0;
     final jumped =
         !_seeking &&
         (discontinuity ||
@@ -162,24 +198,37 @@ class DanmakuController extends ChangeNotifier {
       _cancel();
     }
     if (!_seeking) positionMs = nextPosition;
-    durationMs = nextDuration > 0 && nextDuration <= danmakuMaxDurationMs
-        ? nextDuration
-        : 0;
-    rate = speed.isFinite && speed > 0 ? speed : 1;
+    durationMs = normalizedDuration;
+    rate = nextRate;
     _playing = playing;
     _buffering = buffering;
     _foreground = foreground;
     _available = available;
     if (wasVisible && !visible) _cancel();
-    if (drift ||
+    if (!wasVisible && !visible) {
+      if (dataRevision != previousDataRevision ||
+          _pendingStart != previousPending ||
+          canRetry != wasCanRetry) {
+        notifyListeners();
+      }
+      return;
+    }
+    final motionChanged =
+        (visible && drift) ||
         jumped ||
         durationChanged ||
         wasVisible != visible ||
         wasMoving != moving ||
-        previousRate != rate) {
+        previousRate != rate;
+    if (motionChanged) {
       _resetMotion();
     }
-    notifyListeners();
+    if (motionChanged ||
+        dataRevision != previousDataRevision ||
+        _pendingStart != previousPending ||
+        canRetry != wasCanRetry) {
+      notifyListeners();
+    }
     _ensureWindow();
   }
 
@@ -357,7 +406,7 @@ class DanmakuController extends ChangeNotifier {
   }
 
   bool _isBlocked(String text) {
-    if (_normalizedWords.isEmpty) return false;
+    if (!_blockEnabled || _normalizedWords.isEmpty) return false;
     final normalized = normalizedSearchText(text);
     if (normalized.isEmpty) return false;
     for (final word in _normalizedWords) {

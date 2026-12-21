@@ -37,7 +37,7 @@ def build(goos, architecture, compiler, output, extra=None, build_args=None):
     if extra:
         build_env.update(extra)
     print('Building ' + str(output.relative_to(root)), flush=True)
-    command = [go, 'build', '-trimpath', '-buildmode=c-shared', *app.go_arguments]
+    command = [go, 'build', '-trimpath', '-buildvcs=false', '-buildmode=c-shared', *app.go_arguments]
     if build_args:
         command.extend(build_args)
     command.extend(['-o', str(output), './bridge'])
@@ -61,9 +61,14 @@ if options.platform == 'android':
         if not compiler.exists():
             raise SystemExit('缺少 Android NDK 编译器：' + str(compiler))
         output = root / 'android' / 'app' / 'src' / 'main' / 'jniLibs' / abi / 'libduanju_core.so'
-        extra = {'CGO_LDFLAGS': '-Wl,-z,max-page-size=16384'}
+        extra = {
+            'CGO_CFLAGS': '-O2 -ffunction-sections -fdata-sections',
+            'CGO_LDFLAGS': '-Wl,-z,max-page-size=16384 -Wl,--pack-dyn-relocs=android -Wl,--gc-sections -Wl,--as-needed',
+        }
         if architecture == 'arm':
             extra['GOARM'] = '7'
+        elif architecture == 'amd64':
+            extra['GOAMD64'] = 'v2'
         build('android', architecture, compiler, output, extra)
 elif options.platform == 'ohos':
     sdk = os.environ.get('HOS_SDK_HOME') or os.environ.get('DEVECO_SDK_HOME')

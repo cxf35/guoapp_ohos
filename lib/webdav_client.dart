@@ -16,6 +16,35 @@ class WebDavException implements Exception {
   String toString() => message;
 }
 
+class _SyncBuffer implements Sink<List<int>> {
+  final _bytes = BytesBuilder(copy: false);
+
+  @override
+  void add(List<int> chunk) {
+    if (_bytes.length + chunk.length > webDavMaxSyncBytes) {
+      throw WebDavException(tr('云端同步文件过大'));
+    }
+    _bytes.add(chunk);
+  }
+
+  @override
+  void close() {}
+
+  static List<int> decompress(List<int> bytes) {
+    final output = _SyncBuffer();
+    gzip.decoder.startChunkedConversion(output)
+      ..add(bytes)
+      ..close();
+    if (bytes.length < 18) throw const FormatException();
+    final size = Uint8List.fromList(bytes.sublist(bytes.length - 4));
+    if (ByteData.sublistView(size).getUint32(0, Endian.little) !=
+        output._bytes.length) {
+      throw const FormatException();
+    }
+    return output._bytes.takeBytes();
+  }
+}
+
 class WebDavDownload {
   const WebDavDownload({
     this.content,
@@ -81,6 +110,7 @@ class WebDavClient {
         'GET',
         uri,
         headers: {
+          HttpHeaders.acceptEncodingHeader: 'identity',
           if (ifNoneMatch != null && ifNoneMatch.isNotEmpty)
             HttpHeaders.ifNoneMatchHeader: ifNoneMatch,
         },
@@ -102,29 +132,44 @@ class WebDavClient {
         throw WebDavException(tr('云端同步文件过大'));
       }
       try {
-        return WebDavDownload(
-          content: utf8.decode(bytes),
-          etag: response.etag,
-        );
+        final compressed =
+            bytes.length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b;
+        final data = compressed ? _SyncBuffer.decompress(bytes) : bytes;
+        return WebDavDownload(content: utf8.decode(data), etag: response.etag);
       } on FormatException {
         throw WebDavException(tr('云端同步文件编码无效'));
       }
     });
   }
 
-  Future<String?> upload(String fileName, String content) async {
+  Future<String?> upload(
+    String fileName,
+    String content, {
+    String? ifMatch,
+    bool createOnly = false,
+  }) async {
     config.validate();
-    final bytes = utf8.encode(content);
-    if (bytes.length > webDavMaxSyncBytes) {
+    final raw = utf8.encode(content);
+    if (raw.length > webDavMaxSyncBytes) {
       throw WebDavException(tr('同步数据超过 8 MiB 上限，请先整理记录'));
     }
+    final compressed = gzip.encode(raw);
+    final useGzip = compressed.length < raw.length;
+    final bytes = useGzip ? compressed : raw;
+    final headers = {
+      HttpHeaders.contentTypeHeader: useGzip
+          ? 'application/gzip'
+          : 'application/json; charset=utf-8',
+      HttpHeaders.ifMatchHeader: ?ifMatch,
+      if (createOnly) HttpHeaders.ifNoneMatchHeader: '*',
+    };
     return _withClient((client) async {
       final uri = config.fileUri(fileName);
       var response = await _send(
         client,
         'PUT',
         uri,
-        headers: const {'Content-Type': 'application/json; charset=utf-8'},
+        headers: headers,
         body: bytes,
       );
       if (response.status == HttpStatus.notFound ||
@@ -134,7 +179,7 @@ class WebDavClient {
           client,
           'PUT',
           uri,
-          headers: const {'Content-Type': 'application/json; charset=utf-8'},
+          headers: headers,
           body: bytes,
         );
       }
@@ -183,6 +228,7 @@ class WebDavClient {
     List<int>? body,
     int? readLimit,
     bool useDigestFallback = false,
+    bool sendCredentials = true,
     int redirects = 0,
   }) async {
     final request = await client.openUrl(method, uri);
@@ -190,7 +236,7 @@ class WebDavClient {
     for (final entry in headers.entries) {
       request.headers.set(entry.key, entry.value);
     }
-    if (!useDigestFallback && _hasCredentials) {
+    if (sendCredentials && !useDigestFallback && _hasCredentials) {
       request.headers.set(HttpHeaders.authorizationHeader, _basicHeader);
     }
     if (body != null) {
@@ -198,32 +244,61 @@ class WebDavClient {
       request.add(body);
     }
     final response = await request.close();
-    if (redirects < 3 &&
-        const {301, 302, 307, 308}.contains(response.statusCode)) {
+    final isRead = method == 'GET' || method == 'HEAD';
+    final redirectable = response.statusCode == HttpStatus.seeOther
+        ? isRead
+        : const {301, 302, 307, 308}.contains(response.statusCode);
+    if (redirects < 5 && redirectable) {
       final location = response.headers.value(HttpHeaders.locationHeader);
       if (location != null && location.isNotEmpty) {
         final next = uri.resolve(location);
-        final sameHost = next.host == uri.host;
+        final validTarget =
+            (next.scheme == 'http' || next.scheme == 'https') &&
+            next.host.isNotEmpty;
+        final sameHost = next.host.toLowerCase() == uri.host.toLowerCase();
+        final samePort =
+            next.port == uri.port ||
+            (uri.scheme == 'http' &&
+                next.scheme == 'https' &&
+                uri.port == 80 &&
+                next.port == 443);
+        final sameAuthority = sameHost && samePort;
         final safeScheme =
             next.scheme == uri.scheme ||
             (uri.scheme == 'http' && next.scheme == 'https');
-        if (sameHost && safeScheme) {
+        if (validTarget && safeScheme && (sameAuthority || isRead)) {
+          final nextSendCredentials = sendCredentials && sameAuthority;
+          if (!nextSendCredentials) {
+            client.authenticate = null;
+          }
+          final nextHeaders = nextSendCredentials
+              ? headers
+              : {
+                  for (final entry in headers.entries)
+                    if (entry.key.toLowerCase() !=
+                            HttpHeaders.authorizationHeader &&
+                        entry.key.toLowerCase() !=
+                            HttpHeaders.ifNoneMatchHeader)
+                      entry.key: entry.value,
+                };
           await response.drain<void>();
           return _send(
             client,
             method,
             next,
-            headers: headers,
+            headers: nextHeaders,
             body: body,
             readLimit: readLimit,
-            useDigestFallback: useDigestFallback,
+            useDigestFallback: nextSendCredentials && useDigestFallback,
+            sendCredentials: nextSendCredentials,
             redirects: redirects + 1,
           );
         }
       }
     }
     final wwwAuth = response.headers.value(HttpHeaders.wwwAuthenticateHeader);
-    if (!useDigestFallback &&
+    if (sendCredentials &&
+        !useDigestFallback &&
         _hasCredentials &&
         response.statusCode == HttpStatus.unauthorized &&
         wwwAuth != null &&
@@ -231,6 +306,10 @@ class WebDavClient {
       await response.drain<void>();
       final attempted = <String>{};
       client.authenticate = (authUri, scheme, realm) async {
+        if (authUri.host.toLowerCase() != uri.host.toLowerCase() ||
+            authUri.port != uri.port) {
+          return false;
+        }
         final key = '${authUri.origin}|$scheme|$realm';
         if (!attempted.add(key)) return false;
         if (scheme.toLowerCase() == 'digest') {
@@ -256,6 +335,7 @@ class WebDavClient {
         body: body,
         readLimit: readLimit,
         useDigestFallback: true,
+        sendCredentials: true,
         redirects: redirects,
       );
     }
@@ -263,19 +343,26 @@ class WebDavClient {
       await response.drain<void>();
       return (
         status: response.statusCode,
-        etag: response.headers.value(HttpHeaders.etagHeader),
+        etag: sendCredentials
+            ? response.headers.value(HttpHeaders.etagHeader)
+            : null,
         body: const <int>[],
       );
     }
     final bytes = await _readLimited(response, readLimit);
     return (
       status: response.statusCode,
-      etag: response.headers.value(HttpHeaders.etagHeader),
+      etag: sendCredentials
+          ? response.headers.value(HttpHeaders.etagHeader)
+          : null,
       body: bytes,
     );
   }
 
-  Future<List<int>?> _readLimited(HttpClientResponse response, int limit) async {
+  Future<List<int>?> _readLimited(
+    HttpClientResponse response,
+    int limit,
+  ) async {
     final buffer = BytesBuilder(copy: false);
     await for (final chunk in response) {
       if (buffer.length + chunk.length > limit) return null;

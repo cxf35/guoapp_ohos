@@ -20,6 +20,7 @@ import '../widgets/bar_button.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
 import '../widgets/group_card.dart';
+import '../widgets/notice_bar.dart';
 
 class ModulesPage extends StatefulWidget {
   const ModulesPage({super.key, required this.store});
@@ -142,11 +143,11 @@ class _ModulesPageState extends State<ModulesPage>
     }
   }
 
-  void _show(String message) {
+  void _show(String message, {NoticeKind kind = NoticeKind.info}) {
     if (mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ).showSnackBar(noticeBar(message, kind: kind));
     }
   }
 
@@ -156,7 +157,7 @@ class _ModulesPageState extends State<ModulesPage>
     try {
       await work();
     } catch (failure) {
-      _show('$failure');
+      _show('$failure', kind: NoticeKind.error);
     } finally {
       if (mounted) setState(() => _busy = false);
       await _refresh();
@@ -179,7 +180,11 @@ class _ModulesPageState extends State<ModulesPage>
       builder: (_) => _ModuleDialog(module: module, install: true),
     );
     if (accepted != true) return;
-    _show(await _applyInstall(module) ?? tr('{0} 已安装', [module.name]));
+    final warning = await _applyInstall(module);
+    _show(
+      warning ?? tr('{0} 已安装', [module.name]),
+      kind: warning == null ? NoticeKind.success : NoticeKind.info,
+    );
   }
 
   Future<String?> _applyInstall(SourceModule module) =>
@@ -288,7 +293,7 @@ class _ModulesPageState extends State<ModulesPage>
       await _repository.controlDownloads('pauseSource', id: module.id);
     }
     await _repository.uninstallModule(module.id);
-    _show(tr('{0} 已卸载', [module.name]));
+    _show(tr('{0} 已卸载', [module.name]), kind: NoticeKind.success);
   });
 
   Future<void> _toggle(SourceModule module, bool value) {
@@ -1055,11 +1060,12 @@ class _ModuleTitle extends StatelessWidget {
   }
 }
 
-List<(String, String, int)> _moduleFacts(
+List<(String, String, int, bool, bool)> _moduleFacts(
   SourceModule module, {
   required bool install,
 }) {
   final version = module.version.isEmpty ? tr('未标注') : module.version;
+  final dynamicHosts = module.dynamicHosts;
   return [
     (
       tr('版本'),
@@ -1067,10 +1073,36 @@ List<(String, String, int)> _moduleFacts(
           ? '${module.previous.isEmpty ? tr('未标注') : module.previous} → $version'
           : version,
       1,
+      false,
+      false,
     ),
-    (tr('标识'), module.id, 1),
-    (tr('内容分级'), module.adult ? tr('限制级') : tr('非限制级'), 1),
-    (tr('可访问的域名'), module.hosts.isEmpty ? tr('无') : module.hosts.join('\n'), 1),
+    (tr('标识'), module.id, 1, false, false),
+    (tr('内容分级'), module.adult ? tr('限制级') : tr('非限制级'), 1, false, false),
+    (
+      tr('可访问的域名'),
+      module.hosts.isEmpty ? tr('无') : module.hosts.join('\n'),
+      1,
+      false,
+      true,
+    ),
+    if (dynamicHosts != null)
+      (
+        tr('动态域名'),
+        describeDynamicHostPolicy(module),
+        3,
+        isDynamicHostWarning(module),
+        false,
+      ),
+    if (!install && dynamicHosts != null)
+      (
+        tr('当前动态域名'),
+        dynamicHosts.active.isEmpty
+            ? tr('尚未获取')
+            : dynamicHosts.active.join('\n'),
+        1,
+        false,
+        true,
+      ),
     (
       tr('提供的功能'),
       [
@@ -1079,14 +1111,17 @@ List<(String, String, int)> _moduleFacts(
           moduleCapabilityNames[name] ?? name,
       ].join(tr('、')),
       2,
+      false,
+      false,
     ),
   ];
 }
 
 class _ModuleFact extends StatelessWidget {
-  const _ModuleFact(this.title, this.body);
+  const _ModuleFact(this.title, this.body, {this.warning = false});
   final String title;
   final String body;
+  final bool warning;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1096,7 +1131,12 @@ class _ModuleFact extends StatelessWidget {
       spacing: 4,
       children: [
         Text(title, style: Theme.of(context).textTheme.labelLarge),
-        Text(body),
+        Text(
+          body,
+          style: warning
+              ? TextStyle(color: Theme.of(context).colorScheme.error)
+              : null,
+        ),
       ],
     ),
   );
@@ -1115,7 +1155,8 @@ class _ModuleDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final television = AppScope.of(context).television;
-    final label = Theme.of(context).textTheme.labelLarge;
+    final theme = Theme.of(context);
+    final label = theme.textTheme.labelLarge;
     final facts = _moduleFacts(module, install: install);
     final content = SingleChildScrollView(
       child: Column(
@@ -1136,7 +1177,7 @@ class _ModuleDetails extends StatelessWidget {
                 defaultVerticalAlignment: TableCellVerticalAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  for (final (title, body, lines) in facts)
+                  for (final (title, body, lines, warning, list) in facts)
                     TableRow(
                       children: [
                         Padding(
@@ -1145,10 +1186,15 @@ class _ModuleDetails extends StatelessWidget {
                         ),
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: _FoldedText(
-                            body,
-                            maxLines: lines,
-                            list: body.contains('\n'),
+                          child: DefaultTextStyle.merge(
+                            style: warning
+                                ? TextStyle(color: theme.colorScheme.error)
+                                : null,
+                            child: _FoldedText(
+                              body,
+                              maxLines: lines,
+                              list: list && body.contains('\n'),
+                            ),
                           ),
                         ),
                       ],
@@ -1157,7 +1203,8 @@ class _ModuleDetails extends StatelessWidget {
               ),
             )
           else
-            for (final (title, body, _) in facts) _ModuleFact(title, body),
+            for (final (title, body, _, warning, _) in facts)
+              _ModuleFact(title, body, warning: warning),
         ],
       ),
     );

@@ -179,6 +179,24 @@ type DanmakuProvider interface {
 	Danmaku(ctx context.Context, series, video string, startMS, durationMS int64) (DanmakuPage, error)
 }
 
+type CommentItem struct {
+	ID      string `json:"id"`
+	User    string `json:"user"`
+	Content string `json:"content"`
+	Likes   string `json:"likes,omitempty"`
+	Rating  int    `json:"rating,omitempty"`
+	Time    int64  `json:"time,omitempty"`
+}
+
+type CommentPage struct {
+	Items []CommentItem `json:"items"`
+	Total int64         `json:"total"`
+}
+
+type CommentProvider interface {
+	Comments(ctx context.Context, sourceID string) (CommentPage, error)
+}
+
 type DeviceProvider interface {
 	Devices(ctx context.Context, register bool) (bool, error)
 }

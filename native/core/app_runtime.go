@@ -471,6 +471,8 @@ func nativeDispatch(input nativeInput) (any, error) {
 		return engine.nativePreload(ctx, input)
 	case "danmaku":
 		return engine.nativeDanmaku(ctx, input)
+	case "comments":
+		return engine.nativeComments(ctx, input.Drama)
 	case "cancelRead":
 		engine.cancelRead(input)
 		return true, nil

@@ -17,6 +17,7 @@ import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import '../widgets/contained_slider.dart';
 import '../widgets/follow_button.dart';
+import 'comments_sheet.dart';
 import 'danmaku_overlay.dart';
 import 'episode_grid.dart';
 import 'fade_presence.dart';
@@ -206,6 +207,13 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     } else {
       setState(_wake);
     }
+  }
+
+  void _doubleTap() {
+    if (!_session.ready || _session.error != null) return;
+    setState(_wake);
+    unawaited(HapticFeedback.selectionClick());
+    _session.togglePlayback();
   }
 
   bool get _chromeShown =>
@@ -481,6 +489,16 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     ),
   );
 
+  Future<void> _openComments() {
+    final repository = AppScope.of(context).repository;
+    return _sheet(
+      (_) => CommentsSheet(
+        repository: repository,
+        drama: _session.detail.drama,
+      ),
+    );
+  }
+
   Future<void> _openSeasons() async {
     DramaSeason? picked;
     await _sheet(
@@ -663,6 +681,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                 builder: (context, constraints) => GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _pinching || _session.locked ? null : _tapScreen,
+                  onDoubleTap: _pinching || _session.locked ? null : _doubleTap,
                   onLongPressStart: _pinching || _session.locked
                       ? null
                       : (details) => _pressStart(details, constraints.maxWidth),
@@ -763,7 +782,13 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                   key: const ValueKey('social-rail'),
                   right: right + 6,
                   bottom: bottom + 132,
-                  child: IgnorePointer(child: _socialRail(session.detail.drama)),
+                  child: _socialRail(
+                    session.detail.drama,
+                    onComments: () {
+                      setState(_wake);
+                      unawaited(_openComments());
+                    },
+                  ),
                 ),
             ],
           ),
@@ -771,7 +796,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         Center(
           child: FadePresence(
             scaleFrom: .8,
-            child: session.ready && session.error == null && _chromeShown
+            child: session.ready && session.error == null && session.paused
                 ? GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: session.locked
@@ -788,9 +813,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        session.paused
-                            ? Icons.play_arrow_rounded
-                            : Icons.pause_rounded,
+                        Icons.play_arrow_rounded,
                         size: 44,
                         color: Colors.white.withValues(alpha: .9),
                       ),
@@ -1039,34 +1062,58 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     return '$value';
   }
 
-  Widget _socialRail(Drama drama) {
+  Widget _socialRail(Drama drama, {required VoidCallback onComments}) {
     const shadow = [Shadow(color: Color(0x88000000), blurRadius: 6)];
-    Widget item(IconData icon, String count, String label) => Semantics(
-      label: '$label ${_formatCount(count)}',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 30, color: Colors.white, shadows: shadow),
-          const SizedBox(height: 2),
-          Text(
-            _formatCount(count),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              shadows: shadow,
-            ),
+    Widget item(IconData icon, String count, String label) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 30, color: Colors.white, shadows: shadow),
+        const SizedBox(height: 2),
+        Text(
+          _formatCount(count),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            shadows: shadow,
           ),
-        ],
-      ),
+        ),
+      ],
     );
     final items = [
       if (drama.likeCount.isNotEmpty)
-        item(Icons.favorite_border_rounded, drama.likeCount, tr('点赞')),
+        IgnorePointer(
+          child: Semantics(
+            label: '${tr('点赞')} ${_formatCount(drama.likeCount)}',
+            child: item(Icons.favorite_border_rounded, drama.likeCount, tr('点赞')),
+          ),
+        ),
       if (drama.favoriteCount.isNotEmpty)
-        item(Icons.star_border_rounded, drama.favoriteCount, tr('收藏')),
+        IgnorePointer(
+          child: Semantics(
+            label: '${tr('收藏')} ${_formatCount(drama.favoriteCount)}',
+            child: item(
+              Icons.star_border_rounded,
+              drama.favoriteCount,
+              tr('收藏'),
+            ),
+          ),
+        ),
       if (drama.commentCount.isNotEmpty)
-        item(Icons.chat_bubble_outline_rounded, drama.commentCount, tr('评论')),
+        GestureDetector(
+          key: const ValueKey('open-comments'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onComments,
+          child: Semantics(
+            button: true,
+            label: '${tr('评论')} ${_formatCount(drama.commentCount)}',
+            child: item(
+              Icons.chat_bubble_outline_rounded,
+              drama.commentCount,
+              tr('评论'),
+            ),
+          ),
+        ),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(mainAxisSize: MainAxisSize.min, spacing: 14, children: items);

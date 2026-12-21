@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app_language.dart';
 import 'models.dart';
+import 'comment_models.dart';
 import 'danmaku_models.dart';
 import 'background_downloads.dart';
 import 'local_store.dart';
@@ -247,6 +248,8 @@ abstract class AppRepository {
     required int startMs,
     required int durationMs,
   }) async => throw AppFailure(tr('当前环境不支持弹幕'));
+  Future<DramaComments> comments(Drama drama) async =>
+      throw AppFailure(tr('当前环境暂不支持评论'));
   Future<void> cancelCatalog() async {}
   Future<void> cancelSuggestions() async {}
   Future<void> cancelRecommendations() async {}
@@ -508,6 +511,11 @@ class NativeRepository extends AppRepository {
       durationMs: durationMs,
     );
   }
+
+  @override
+  Future<DramaComments> comments(Drama drama) async => DramaComments.fromJson(
+    await _read('comments', {'action': 'comments', 'drama': drama.toJson()}),
+  );
 
   @override
   Future<List<CastDevice>> castDevices() async {
@@ -1015,6 +1023,7 @@ class NativeRepository extends AppRepository {
     'detail',
     'seasons',
     'metadata',
+    'comments',
     'resolve',
     'preload',
     'enqueueDownloads',

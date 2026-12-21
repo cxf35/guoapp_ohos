@@ -1398,4 +1398,8 @@ const englishTexts = <String, String>{
   '点赞': 'Likes',
   '收藏': 'Favorites',
   '评论': 'Comments',
+  '共 {0} 条': '{0} total',
+  '共 {0} 条评论': '{0} comments',
+  '已显示前 {0} 条 · 共 {1} 条': 'Showing first {0} of {1}',
+  '暂无评论': 'No comments yet',
 };

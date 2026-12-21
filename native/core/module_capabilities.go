@@ -73,6 +73,31 @@ func (p *jsProvider) Danmaku(ctx context.Context, series, video string, startMS,
 	return page, p.call(ctx, "danmaku", &page, series, video, startMS, durationMS)
 }
 
+func (p *jsProvider) Comments(ctx context.Context, sourceID string) (CommentPage, error) {
+	var page CommentPage
+	if err := p.call(ctx, "comments", &page, sourceID); err != nil {
+		return CommentPage{}, err
+	}
+	if page.Items == nil {
+		page.Items = []CommentItem{}
+	}
+	for index := range page.Items {
+		page.Items[index].Likes = nativeCountText(page.Items[index].Likes)
+		if page.Items[index].Rating < 0 {
+			page.Items[index].Rating = 0
+		} else if page.Items[index].Rating > 10 {
+			page.Items[index].Rating = 10
+		}
+		if page.Items[index].Time < 0 {
+			page.Items[index].Time = 0
+		}
+	}
+	if page.Total < int64(len(page.Items)) {
+		page.Total = int64(len(page.Items))
+	}
+	return page, nil
+}
+
 func (p *jsProvider) Devices(ctx context.Context, register bool) (bool, error) {
 	var ready bool
 	return ready, p.call(ctx, "devices", &ready, register)

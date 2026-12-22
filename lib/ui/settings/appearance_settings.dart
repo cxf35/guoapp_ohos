@@ -307,7 +307,7 @@ class _Choice extends StatelessWidget {
         child: Material(
           color: selected
               ? (anime
-                    ? Colors.white.withValues(alpha: .58)
+                    ? Colors.white.withValues(alpha: .22)
                     : colors.accentOn(colors.surfaceContainer))
               : Colors.transparent,
           animationDuration: Duration.zero,

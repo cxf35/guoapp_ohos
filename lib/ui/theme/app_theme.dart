@@ -206,7 +206,7 @@ abstract final class AppTheme {
     final muted = dark ? const Color(0xFFA5A8AF) : const Color(0xFF526071);
     final border = dark ? const Color(0xFF3D3F44) : const Color(0xFFE2E7EE);
     final card = anime
-        ? Colors.white.withValues(alpha: .48)
+        ? Colors.white.withValues(alpha: .12)
         : dark
         ? const Color(0xFF252628)
         : Colors.white;
@@ -242,13 +242,13 @@ abstract final class AppTheme {
     );
     if (anime) {
       scheme = scheme.copyWith(
-        surface: Colors.white.withValues(alpha: .72),
-        surfaceContainerLowest: Colors.white.withValues(alpha: .58),
-        surfaceContainerLow: Colors.white.withValues(alpha: .54),
-        surfaceContainer: Colors.white.withValues(alpha: .48),
-        surfaceContainerHigh: Colors.white.withValues(alpha: .42),
-        surfaceContainerHighest: Colors.white.withValues(alpha: .34),
-        secondaryContainer: Colors.white.withValues(alpha: .42),
+        surface: Colors.white.withValues(alpha: .55),
+        surfaceContainerLowest: Colors.white.withValues(alpha: .24),
+        surfaceContainerLow: Colors.white.withValues(alpha: .22),
+        surfaceContainer: Colors.white.withValues(alpha: .16),
+        surfaceContainerHigh: Colors.white.withValues(alpha: .13),
+        surfaceContainerHighest: Colors.white.withValues(alpha: .11),
+        secondaryContainer: Colors.white.withValues(alpha: .18),
         onSecondaryContainer: ink,
         outline: Colors.white.withValues(alpha: .68),
         outlineVariant: Colors.white.withValues(alpha: .50),
@@ -267,12 +267,12 @@ abstract final class AppTheme {
       );
     }
     final field = anime
-        ? Colors.white.withValues(alpha: .42)
+        ? Colors.white.withValues(alpha: .18)
         : dark
         ? const Color(0xFF303135)
         : const Color(0xFFF1F3F6);
     final hover = anime
-        ? Colors.white.withValues(alpha: .36)
+        ? Colors.white.withValues(alpha: .15)
         : dark
         ? const Color(0xFF37383C)
         : const Color(0xFFE9ECF0);
@@ -319,7 +319,7 @@ abstract final class AppTheme {
       extensions: [AppGlassTheme(enabled: anime)],
       dividerColor: anime ? Colors.white.withValues(alpha: .45) : border,
       hoverColor: anime
-          ? Colors.white.withValues(alpha: .36)
+          ? Colors.white.withValues(alpha: .15)
           : dark
           ? const Color(0xFF2E2F32)
           : const Color(0xFFF5F7FA),

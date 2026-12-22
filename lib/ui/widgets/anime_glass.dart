@@ -10,7 +10,7 @@ class AnimeGlass extends StatelessWidget {
     super.key,
     required this.child,
     this.radius = 0,
-    this.blur = 18,
+    this.blur = 8,
     this.color,
     this.showBorder = true,
   });
@@ -35,7 +35,7 @@ class AnimeGlass extends StatelessWidget {
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: color ?? Colors.white.withValues(alpha: .46),
+            color: color ?? Colors.white.withValues(alpha: .12),
             borderRadius: borderRadius,
             border: showBorder
                 ? Border.all(color: Colors.white.withValues(alpha: .58))
@@ -53,7 +53,7 @@ class AnimeGlassBar extends StatelessWidget {
   const AnimeGlassBar({
     super.key,
     required this.child,
-    this.blur = 20,
+    this.blur = 14,
     this.color,
   });
 
@@ -73,7 +73,7 @@ class AnimeGlassBar extends StatelessWidget {
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: color ?? Colors.white.withValues(alpha: .34),
+            color: color ?? Colors.white.withValues(alpha: .16),
             border: Border(
               bottom: BorderSide(
                 color: Colors.white.withValues(alpha: .58),

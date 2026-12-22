@@ -12,7 +12,7 @@ class AppBackground extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final scrim = dark
         ? Colors.black.withValues(alpha: 0.48)
-        : Colors.white.withValues(alpha: 0.28);
+        : Colors.white.withValues(alpha: 0.04);
     return Stack(
       fit: StackFit.expand,
       children: [

@@ -8,6 +8,7 @@ import '../../core_bridge.dart';
 import '../../media_controls.dart';
 import '../../models.dart';
 import '../../playback_session.dart';
+import '../widgets/anime_glass.dart';
 import 'playback_sheets.dart';
 import 'player_surface.dart' show formatClock;
 
@@ -365,9 +366,11 @@ class _CastPageState extends State<CastPage> {
             if (!didPop) unawaited(_exit());
           },
           child: Scaffold(
-            appBar: AppBar(
-              leading: BackButton(onPressed: _exit),
-              title: Text(tr('投屏')),
+            appBar: AnimeAppBar(
+              AppBar(
+                leading: BackButton(onPressed: _exit),
+                title: Text(tr('投屏')),
+              ),
             ),
             body: SafeArea(
               child: Center(

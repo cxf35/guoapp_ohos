@@ -175,7 +175,7 @@ void main() {
       expect(store.miniWindow, isNull);
       expect(store.playbackPreferences.autoPictureInPicture, isFalse);
       expect(store.displayMode, 'auto');
-      expect(store.themeMode, 'system');
+      expect(store.themeMode, 'light');
       expect(store.themeColor, ThemeColor.orange);
       expect(store.sourceEnabled('hongguo'), isTrue);
       expect(store.sourceEnabled('huangdou'), isTrue);
@@ -367,7 +367,7 @@ void main() {
           for (final current in [store, await restartStore(store)]) {
             expect(current.favorites.map((item) => item.id), [first.id]);
             expect(current.watched(first.id)?.position, 15);
-            expect(current.themeMode, 'system');
+            expect(current.themeMode, 'light');
             expect(current.playbackPreferences.speed, 1);
           }
         }
@@ -845,31 +845,40 @@ void main() {
       },
     );
 
-    test('refreshDramas merges duplicate ids in one batch without losing earlier fields', () async {
-      final store = await _open();
-      await store.toggleFavorite(first);
-      await store.saveWatch(watching(first));
+    test(
+      'refreshDramas merges duplicate ids in one batch without losing earlier fields',
+      () async {
+        final store = await _open();
+        await store.toggleFavorite(first);
+        await store.saveWatch(watching(first));
 
-      await store.refreshDramas([
-        Drama(
-          id: first.id,
-          source: first.source,
-          title: first.title,
-          cover: 'https://example.com/new-cover.jpg',
-        ),
-        Drama(
-          id: first.id,
-          source: first.source,
-          title: first.title,
-          episodes: 99,
-        ),
-      ]);
+        await store.refreshDramas([
+          Drama(
+            id: first.id,
+            source: first.source,
+            title: first.title,
+            cover: 'https://example.com/new-cover.jpg',
+          ),
+          Drama(
+            id: first.id,
+            source: first.source,
+            title: first.title,
+            episodes: 99,
+          ),
+        ]);
 
-      expect(store.favorites.single.cover, 'https://example.com/new-cover.jpg');
-      expect(store.favorites.single.episodes, 99);
-      expect(store.watched(first.id)?.drama.cover, 'https://example.com/new-cover.jpg');
-      expect(store.watched(first.id)?.drama.episodes, 99);
-    });
+        expect(
+          store.favorites.single.cover,
+          'https://example.com/new-cover.jpg',
+        );
+        expect(store.favorites.single.episodes, 99);
+        expect(
+          store.watched(first.id)?.drama.cover,
+          'https://example.com/new-cover.jpg',
+        );
+        expect(store.watched(first.id)?.drama.episodes, 99);
+      },
+    );
   });
 
   test('a recent search can be forgotten on its own', () async {
@@ -913,12 +922,18 @@ void main() {
     final snapshot = await store.exportSyncSnapshot();
     await store.toggleFavorite(first);
     expect(store.favorites, isEmpty);
-    expect(await store.applySyncSnapshot(snapshot, epoch: store.profileEpoch), isTrue);
+    expect(
+      await store.applySyncSnapshot(snapshot, epoch: store.profileEpoch),
+      isTrue,
+    );
     final restarted = await restartStore(store);
     expect(restarted.favorites.single.id, first.id);
     expect(restarted.following(first.id), isNotNull);
     final restored = await restarted.exportSyncSnapshot();
-    expect(restored.followStates[first.id]?.toJson(), snapshot.followStates[first.id]?.toJson());
+    expect(
+      restored.followStates[first.id]?.toJson(),
+      snapshot.followStates[first.id]?.toJson(),
+    );
   });
 
   test('erasing all data clears preferences and blocks later writes', () async {
@@ -1003,46 +1018,49 @@ void main() {
       expect(restarted.dramaSkip(first.id), DramaSkipRange.none);
     });
 
-    test('exports, validates, restores and keeps legacy backups compatible', () async {
-      final store = await _open();
-      const range = DramaSkipRange(introSeconds: 90, outroSeconds: 120);
-      await store.setDramaSkip(first.id, range);
+    test(
+      'exports, validates, restores and keeps legacy backups compatible',
+      () async {
+        final store = await _open();
+        const range = DramaSkipRange(introSeconds: 90, outroSeconds: 120);
+        await store.setDramaSkip(first.id, range);
 
-      final exported = await store.exportBackup();
-      final decoded = jsonDecode(exported) as Map<String, dynamic>;
-      final library =
-          (decoded['libraries'] as Map<String, dynamic>)['default']
-              as Map<String, dynamic>;
-      expect(library['dramaSkips'], {
-        first.id: {'intro': 90, 'outro': 120},
-      });
+        final exported = await store.exportBackup();
+        final decoded = jsonDecode(exported) as Map<String, dynamic>;
+        final library =
+            (decoded['libraries'] as Map<String, dynamic>)['default']
+                as Map<String, dynamic>;
+        expect(library['dramaSkips'], {
+          first.id: {'intro': 90, 'outro': 120},
+        });
 
-      await store.setDramaSkip(first.id, DramaSkipRange.none);
-      expect(store.dramaSkip(first.id), DramaSkipRange.none);
-      await store.importBackup(exported);
-      expect(store.dramaSkip(first.id), range);
+        await store.setDramaSkip(first.id, DramaSkipRange.none);
+        expect(store.dramaSkip(first.id), DramaSkipRange.none);
+        await store.importBackup(exported);
+        expect(store.dramaSkip(first.id), range);
 
-      final legacy = jsonDecode(exported) as Map<String, dynamic>;
-      ((legacy['libraries'] as Map)['default'] as Map).remove('dramaSkips');
-      await store.importBackup(jsonEncode(legacy));
-      expect(store.dramaSkip(first.id), DramaSkipRange.none);
+        final legacy = jsonDecode(exported) as Map<String, dynamic>;
+        ((legacy['libraries'] as Map)['default'] as Map).remove('dramaSkips');
+        await store.importBackup(jsonEncode(legacy));
+        expect(store.dramaSkip(first.id), DramaSkipRange.none);
 
-      final invalidValue = jsonDecode(exported) as Map<String, dynamic>;
-      ((invalidValue['libraries'] as Map)['default'] as Map)['dramaSkips'] = {
-        first.id: {'intro': dramaSkipMaxSeconds + 1, 'outro': 0},
-      };
-      await expectLater(
-        store.importBackup(jsonEncode(invalidValue)),
-        throwsFormatException,
-      );
+        final invalidValue = jsonDecode(exported) as Map<String, dynamic>;
+        ((invalidValue['libraries'] as Map)['default'] as Map)['dramaSkips'] = {
+          first.id: {'intro': dramaSkipMaxSeconds + 1, 'outro': 0},
+        };
+        await expectLater(
+          store.importBackup(jsonEncode(invalidValue)),
+          throwsFormatException,
+        );
 
-      final invalidType = jsonDecode(exported) as Map<String, dynamic>;
-      ((invalidType['libraries'] as Map)['default'] as Map)['dramaSkips'] =
-          'not-a-map';
-      await expectLater(
-        store.importBackup(jsonEncode(invalidType)),
-        throwsFormatException,
-      );
-    });
+        final invalidType = jsonDecode(exported) as Map<String, dynamic>;
+        ((invalidType['libraries'] as Map)['default'] as Map)['dramaSkips'] =
+            'not-a-map';
+        await expectLater(
+          store.importBackup(jsonEncode(invalidType)),
+          throwsFormatException,
+        );
+      },
+    );
   });
 }

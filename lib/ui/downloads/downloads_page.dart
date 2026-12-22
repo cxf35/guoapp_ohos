@@ -11,6 +11,7 @@ import '../../source_modules.dart';
 import '../app_scope.dart';
 import '../shell/app_shell.dart';
 import '../theme/motion.dart';
+import '../widgets/anime_glass.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
@@ -427,51 +428,55 @@ class _DownloadsPageState extends State<DownloadsPage>
     final selection = view.selection;
     return Scaffold(
       appBar: selection == null
-          ? AppBar(
-              title: Text(tr('下载')),
-              actions: [
-                if (_pendingTab && view.pending.isNotEmpty) ...[
-                  IconButton(
-                    tooltip: tr('全部暂停'),
-                    onPressed: view.pending.any((job) => job.active) && !_busy
-                        ? () => _controlAll('pause', [
-                            for (final job in view.pending)
-                              if (job.active) job,
-                          ])
-                        : null,
-                    icon: const Icon(Icons.pause_rounded),
-                  ),
-                  IconButton(
-                    tooltip: tr('全部继续'),
-                    onPressed:
-                        view.pending.any((job) => job.resumable) && !_busy
-                        ? () => _controlAll('resume', [
-                            for (final job in view.pending)
-                              if (job.resumable) job,
-                          ])
-                        : null,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                  ),
-                  _editButton(view, icon: false),
+          ? AnimeAppBar(
+              AppBar(
+                title: Text(tr('下载')),
+                actions: [
+                  if (_pendingTab && view.pending.isNotEmpty) ...[
+                    IconButton(
+                      tooltip: tr('全部暂停'),
+                      onPressed: view.pending.any((job) => job.active) && !_busy
+                          ? () => _controlAll('pause', [
+                              for (final job in view.pending)
+                                if (job.active) job,
+                            ])
+                          : null,
+                      icon: const Icon(Icons.pause_rounded),
+                    ),
+                    IconButton(
+                      tooltip: tr('全部继续'),
+                      onPressed:
+                          view.pending.any((job) => job.resumable) && !_busy
+                          ? () => _controlAll('resume', [
+                              for (final job in view.pending)
+                                if (job.resumable) job,
+                            ])
+                          : null,
+                      icon: const Icon(Icons.play_arrow_rounded),
+                    ),
+                    _editButton(view, icon: false),
+                  ],
+                  if (_downloadedTab && view.downloaded.isNotEmpty)
+                    _editButton(view, icon: false),
+                  if (_mergeTab) _clearMerges(icon: false),
+                  const SizedBox(width: 8),
                 ],
-                if (_downloadedTab && view.downloaded.isNotEmpty)
-                  _editButton(view, icon: false),
-                if (_mergeTab) _clearMerges(icon: false),
-                const SizedBox(width: 8),
-              ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(48),
-                child: _tabBar(4),
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(48),
+                  child: _tabBar(4),
+                ),
               ),
             )
-          : AppBar(
-              leading: IconButton(
-                tooltip: tr('退出编辑'),
-                onPressed: () => setState(() => _selection = null),
-                icon: const Icon(Icons.close_rounded),
+          : AnimeAppBar(
+              AppBar(
+                leading: IconButton(
+                  tooltip: tr('退出编辑'),
+                  onPressed: () => setState(() => _selection = null),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+                title: Text(_selectedTitle(selection)),
+                actions: [_selectAll(view), const SizedBox(width: 8)],
               ),
-              title: Text(_selectedTitle(selection)),
-              actions: [_selectAll(view), const SizedBox(width: 8)],
             ),
       body: SafeArea(
         top: false,

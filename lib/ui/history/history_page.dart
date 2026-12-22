@@ -10,6 +10,7 @@ import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../settings/settings_rows.dart';
 import '../theme/motion.dart';
+import '../widgets/anime_glass.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
@@ -333,53 +334,61 @@ class _HistoryPageState extends State<HistoryPage> {
     final root = widget.root;
     final headerPrefs = widget.store.headerPreferences;
     final frosted = headerPrefs.style == HeaderStyle.frostedGradient;
-    PreferredSizeWidget buildAppBar({required bool transparent}) => AppBar(
-      primary: !transparent,
-      backgroundColor: transparent ? Colors.transparent : null,
-      surfaceTintColor: transparent ? Colors.transparent : null,
-      elevation: transparent ? 0 : null,
-      scrolledUnderElevation: transparent ? 0 : null,
-      toolbarHeight: transparent ? kToolbarHeight : null,
-      leading: selection == null
-          ? null
-          : IconButton(
-              tooltip: tr('退出编辑'),
-              onPressed: _finishEditing,
-              icon: const Icon(Icons.close_rounded),
-            ),
-      title: FadeSwitcher(
-        duration: Motion.short,
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(
-          key: ValueKey(selection == null),
-          selection == null ? tr('观看记录') : tr('已选择 {0} 部', [selection.length]),
-        ),
-      ),
-      actions: [
-        FadeSwitcher(
+    PreferredSizeWidget buildAppBar({required bool transparent}) {
+      final bar = AppBar(
+        primary: !transparent,
+        backgroundColor: transparent ? Colors.transparent : null,
+        surfaceTintColor: transparent ? Colors.transparent : null,
+        elevation: transparent ? 0 : null,
+        scrolledUnderElevation: transparent ? 0 : null,
+        toolbarHeight: transparent ? kToolbarHeight : null,
+        leading: selection == null
+            ? null
+            : IconButton(
+                tooltip: tr('退出编辑'),
+                onPressed: _finishEditing,
+                icon: const Icon(Icons.close_rounded),
+              ),
+        title: FadeSwitcher(
           duration: Motion.short,
-          alignment: AlignmentDirectional.centerEnd,
-          child: Row(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
             key: ValueKey(selection == null),
-            mainAxisSize: MainAxisSize.min,
-            children: selection == null
-                ? _browseActions(view, icons: false)
-                : [_selectAll(view)],
+            selection == null
+                ? tr('观看记录')
+                : tr('已选择 {0} 部', [selection.length]),
           ),
         ),
-        const SizedBox(width: 8),
-      ],
-    );
+        actions: [
+          FadeSwitcher(
+            duration: Motion.short,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(
+              key: ValueKey(selection == null),
+              mainAxisSize: MainAxisSize.min,
+              children: selection == null
+                  ? _browseActions(view, icons: false)
+                  : [_selectAll(view)],
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      );
+      return transparent ? bar : AnimeAppBar(bar);
+    }
+
     final titleHeader = root
         ? FadeSwitcher(
             child: selection == null
                 ? PageHeader(
                     key: const ValueKey(false),
+                    glass: !frosted,
                     title: tr('观看记录'),
                     actions: _browseActions(view, icons: false),
                   )
                 : PageHeader(
                     key: const ValueKey(true),
+                    glass: !frosted,
                     title: tr('已选择 {0} 部', [selection.length]),
                     actions: [
                       _selectAll(view),

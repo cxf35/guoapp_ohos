@@ -14,6 +14,24 @@ abstract final class AppRadius {
   static const double tag = 6;
 }
 
+/// 标记当前是否使用「动漫」主题，供透明玻璃控件读取。
+@immutable
+class AppGlassTheme extends ThemeExtension<AppGlassTheme> {
+  const AppGlassTheme({this.enabled = false});
+  final bool enabled;
+
+  static bool of(BuildContext context) =>
+      Theme.of(context).extension<AppGlassTheme>()?.enabled ?? false;
+
+  @override
+  AppGlassTheme copyWith({bool? enabled}) =>
+      AppGlassTheme(enabled: enabled ?? this.enabled);
+
+  @override
+  AppGlassTheme lerp(covariant AppGlassTheme? other, double t) =>
+      t < .5 ? this : (other ?? this);
+}
+
 extension NavigationColors on ColorScheme {
   Color get navBar =>
       brightness == Brightness.dark ? const Color(0xFF303134) : Colors.white;
@@ -122,9 +140,8 @@ abstract final class AppTheme {
   }
 
   static ThemeMode mode(String preference) => switch (preference) {
-    'light' => ThemeMode.light,
     'dark' => ThemeMode.dark,
-    _ => ThemeMode.system,
+    _ => ThemeMode.light,
   };
 
   static SystemUiOverlayStyle systemBars(Brightness brightness) {
@@ -180,6 +197,7 @@ abstract final class AppTheme {
     Brightness brightness, {
     required bool television,
     bool pureBlack = false,
+    bool anime = false,
   }) {
     final dark = brightness == Brightness.dark;
     final white = seed == Colors.white;
@@ -187,8 +205,14 @@ abstract final class AppTheme {
     final ink = dark ? const Color(0xFFE9EAEC) : const Color(0xFF17212F);
     final muted = dark ? const Color(0xFFA5A8AF) : const Color(0xFF526071);
     final border = dark ? const Color(0xFF3D3F44) : const Color(0xFFE2E7EE);
-    final card = dark ? const Color(0xFF252628) : Colors.white;
-    final page = dark
+    final card = anime
+        ? Colors.white.withValues(alpha: .48)
+        : dark
+        ? const Color(0xFF252628)
+        : Colors.white;
+    final page = anime
+        ? Colors.transparent
+        : dark
         ? const Color(0xFF111214)
         : white
         ? Colors.white
@@ -216,6 +240,21 @@ abstract final class AppTheme {
       error: dark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
       onError: dark ? const Color(0xFF2B0E0E) : Colors.white,
     );
+    if (anime) {
+      scheme = scheme.copyWith(
+        surface: Colors.white.withValues(alpha: .72),
+        surfaceContainerLowest: Colors.white.withValues(alpha: .58),
+        surfaceContainerLow: Colors.white.withValues(alpha: .54),
+        surfaceContainer: Colors.white.withValues(alpha: .48),
+        surfaceContainerHigh: Colors.white.withValues(alpha: .42),
+        surfaceContainerHighest: Colors.white.withValues(alpha: .34),
+        secondaryContainer: Colors.white.withValues(alpha: .42),
+        onSecondaryContainer: ink,
+        outline: Colors.white.withValues(alpha: .68),
+        outlineVariant: Colors.white.withValues(alpha: .50),
+        surfaceTint: Colors.transparent,
+      );
+    }
     if (pureBlack && dark) {
       scheme = scheme.copyWith(
         surface: Colors.black,
@@ -227,8 +266,16 @@ abstract final class AppTheme {
         surfaceContainerHighest: const Color(0xFF242424),
       );
     }
-    final field = dark ? const Color(0xFF303135) : const Color(0xFFF1F3F6);
-    final hover = dark ? const Color(0xFF37383C) : const Color(0xFFE9ECF0);
+    final field = anime
+        ? Colors.white.withValues(alpha: .42)
+        : dark
+        ? const Color(0xFF303135)
+        : const Color(0xFFF1F3F6);
+    final hover = anime
+        ? Colors.white.withValues(alpha: .36)
+        : dark
+        ? const Color(0xFF37383C)
+        : const Color(0xFFE9ECF0);
     final disabled = dark ? const Color(0xFF6E727A) : const Color(0xFFA7B1BE);
     TextStyle text(double size, FontWeight weight, Color color, {double? h}) =>
         TextStyle(
@@ -267,10 +314,15 @@ abstract final class AppTheme {
       brightness: brightness,
       fontFamilyFallback: cjkFontFallback,
       textTheme: textTheme,
-      scaffoldBackgroundColor: Colors.transparent,
-      canvasColor: scheme.surfaceContainer,
-      dividerColor: border,
-      hoverColor: dark ? const Color(0xFF2E2F32) : const Color(0xFFF5F7FA),
+      scaffoldBackgroundColor: anime ? Colors.transparent : scheme.surface,
+      canvasColor: anime ? Colors.transparent : scheme.surfaceContainer,
+      extensions: [AppGlassTheme(enabled: anime)],
+      dividerColor: anime ? Colors.white.withValues(alpha: .45) : border,
+      hoverColor: anime
+          ? Colors.white.withValues(alpha: .36)
+          : dark
+          ? const Color(0xFF2E2F32)
+          : const Color(0xFFF5F7FA),
       focusColor: scheme.primary.withValues(alpha: 0.12),
       pageTransitionsTheme: pageTransitions(television: television),
       cardTheme: CardThemeData(
@@ -280,7 +332,9 @@ abstract final class AppTheme {
         shape: smoothShape(AppRadius.card),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: scheme.surfaceContainerLow,
+        backgroundColor: anime
+            ? const Color(0xF2FFFFFF)
+            : scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -288,7 +342,7 @@ abstract final class AppTheme {
       ),
       dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
+        backgroundColor: anime ? Colors.transparent : scheme.surface,
         foregroundColor: ink,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -298,7 +352,9 @@ abstract final class AppTheme {
         systemOverlayStyle: systemBars(brightness),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surfaceContainer,
+        backgroundColor: anime
+            ? const Color(0xF5FFFFFF)
+            : scheme.surfaceContainer,
         surfaceTintColor: Colors.transparent,
         shape: smoothShape(AppRadius.card),
         titleTextStyle: textTheme.titleLarge,
@@ -401,7 +457,9 @@ abstract final class AppTheme {
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(scheme.navBar),
+          backgroundColor: WidgetStatePropertyAll(
+            anime ? const Color(0xF2FFFFFF) : scheme.navBar,
+          ),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(3),
           shadowColor: WidgetStatePropertyAll(
@@ -437,7 +495,9 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         insetPadding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-        backgroundColor: scheme.surfaceContainer,
+        backgroundColor: anime
+            ? const Color(0xF2FFFFFF)
+            : scheme.surfaceContainer,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           fontWeight: FontWeight.w500,
         ),

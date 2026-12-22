@@ -63,7 +63,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   int? _profileEpoch;
   var _television = false;
   var _phone = false;
-  (Color, bool, bool)? _themeKey;
+  (Color, bool, bool, bool)? _themeKey;
   CoverBlur? _coverBlur;
   late (ThemeData, ThemeData) _themes;
   WebDavSyncController? _webDavSync;
@@ -409,17 +409,27 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     final seed =
         systemColor ?? Color((store?.themeColor ?? ThemeColor.orange).seed);
     final pureBlack = store?.pureBlack ?? false;
+    final mode = store?.themeMode ?? 'light';
+    final anime = mode == 'anime';
     final paletteChanged = _themeKey?.$1 != seed;
-    if ((seed, television, pureBlack) != _themeKey) {
-      _themeKey = (seed, television, pureBlack);
+    if ((seed, television, pureBlack, anime) != _themeKey) {
+      _themeKey = (seed, television, pureBlack, anime);
+      final light = AppTheme.build(
+        seed,
+        Brightness.light,
+        television: television,
+        anime: anime,
+      );
       _themes = (
-        AppTheme.build(seed, Brightness.light, television: television),
-        AppTheme.build(
-          seed,
-          Brightness.dark,
-          television: television,
-          pureBlack: pureBlack,
-        ),
+        light,
+        anime
+            ? light
+            : AppTheme.build(
+                seed,
+                Brightness.dark,
+                television: television,
+                pureBlack: pureBlack,
+              ),
       );
     }
     if (television != _syncedHighlightTelevision) {
@@ -440,7 +450,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: _themes.$1,
       darkTheme: _themes.$2,
-      themeMode: AppTheme.mode(store?.themeMode ?? 'system'),
+      themeMode: anime ? ThemeMode.light : AppTheme.mode(mode),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.systemBars(Theme.of(context).brightness),
         child: Listener(
@@ -488,7 +498,9 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
                           child: FocusOutlineLayer(
                             child: FocusTraversalGroup(
                               policy: _traversalPolicy,
-                              child: AppBackground(child: child!),
+                              child: anime
+                                  ? AppBackground(child: child!)
+                                  : child!,
                             ),
                           ),
                         ),

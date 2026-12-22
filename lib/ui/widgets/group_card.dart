@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'anime_glass.dart';
 import 'focus_ring.dart';
 
 class GroupCard extends StatelessWidget {
@@ -8,15 +9,26 @@ class GroupCard extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainer,
-    shape: smoothShape(AppRadius.card),
-    clipBehavior: Clip.antiAlias,
-    child: ListTileTheme.merge(
-      titleTextStyle: Theme.of(context).textTheme.titleSmall,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final content = ListTileTheme.merge(
+      titleTextStyle: theme.textTheme.titleSmall,
       child: Column(children: children),
-    ),
-  );
+    );
+    if (!AppGlassTheme.of(context)) {
+      return Material(
+        color: theme.colorScheme.surfaceContainer,
+        shape: smoothShape(AppRadius.card),
+        clipBehavior: Clip.antiAlias,
+        child: content,
+      );
+    }
+    return AnimeGlass(
+      radius: AppRadius.card,
+      color: Colors.white.withValues(alpha: .42),
+      child: Material(type: MaterialType.transparency, child: content),
+    );
+  }
 }
 
 class SettingsTile extends StatelessWidget {

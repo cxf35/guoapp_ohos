@@ -13,6 +13,7 @@ import '../../source_catalog.dart';
 import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../theme/motion.dart';
+import '../widgets/anime_glass.dart';
 import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
 import '../widgets/drama_grid.dart';
@@ -88,8 +89,7 @@ class _SearchPageState extends State<SearchPage> {
   void _loadResults(String query, String category) {
     _results?.dispose();
     final results = _results = DramaFeed(
-      load: (page, _) =>
-          _catalog.search(query, page: page, category: category),
+      load: (page, _) => _catalog.search(query, page: page, category: category),
     )..addListener(() => setState(() {}));
     unawaited(results.reload());
   }
@@ -233,9 +233,14 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Padding(padding: const EdgeInsets.only(right: 16), child: field),
+      appBar: AnimeAppBar(
+        AppBar(
+          titleSpacing: 0,
+          title: Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: field,
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,

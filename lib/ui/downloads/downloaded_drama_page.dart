@@ -23,6 +23,7 @@ import '../player/docked_playback_bar.dart';
 import '../player/playback_handle.dart';
 import '../player/playback_page.dart';
 import '../theme/motion.dart';
+import '../widgets/anime_glass.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
@@ -407,7 +408,8 @@ class _DownloadedDramaPageState extends State<DownloadedDramaPage> {
     icon: icon ? Icons.refresh_rounded : null,
   );
 
-  void _openDetail(Drama drama) => openDramaDetail(context, widget.store, drama);
+  void _openDetail(Drama drama) =>
+      openDramaDetail(context, widget.store, drama);
 
   Widget _editButton(DownloadedDrama? item, {bool icon = true}) => _textButton(
     tr('编辑'),
@@ -515,26 +517,30 @@ class _DownloadedDramaPageState extends State<DownloadedDramaPage> {
     final drama = item?.drama ?? widget.drama;
     return Scaffold(
       appBar: selection == null || item == null
-          ? AppBar(
-              title: Text(drama.title),
-              actions: [
-                _textButton(tr('详情'), () => _openDetail(drama)),
-                _editButton(item, icon: false),
-                const SizedBox(width: 8),
-              ],
-            )
-          : AppBar(
-              leading: IconButton(
-                tooltip: tr('退出编辑'),
-                onPressed: () => setState(() => _selection = null),
-                icon: const Icon(Icons.close_rounded),
+          ? AnimeAppBar(
+              AppBar(
+                title: Text(drama.title),
+                actions: [
+                  _textButton(tr('详情'), () => _openDetail(drama)),
+                  _editButton(item, icon: false),
+                  const SizedBox(width: 8),
+                ],
               ),
-              title: Text(tr('已选择 {0} 集', [selection.length])),
-              actions: [
-                _fillButton(drama, icon: false),
-                _selectAll(item, selection),
-                const SizedBox(width: 8),
-              ],
+            )
+          : AnimeAppBar(
+              AppBar(
+                leading: IconButton(
+                  tooltip: tr('退出编辑'),
+                  onPressed: () => setState(() => _selection = null),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+                title: Text(tr('已选择 {0} 集', [selection.length])),
+                actions: [
+                  _fillButton(drama, icon: false),
+                  _selectAll(item, selection),
+                  const SizedBox(width: 8),
+                ],
+              ),
             ),
       body: SafeArea(
         top: false,

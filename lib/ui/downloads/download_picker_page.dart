@@ -7,6 +7,7 @@ import '../../models.dart';
 import '../app_scope.dart';
 import '../player/episode_grid.dart';
 import '../theme/motion.dart';
+import '../widgets/anime_glass.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import 'download_actions.dart';
@@ -192,9 +193,11 @@ class _DownloadPickerPageState extends State<DownloadPickerPage> {
     final form = AppScope.formFactorOf(context);
     if (form == FormFactor.phone) {
       return Scaffold(
-        appBar: AppBar(
-          title: Text(tr('下载选集')),
-          actions: [_selectAllButton(), const SizedBox(width: 8)],
+        appBar: AnimeAppBar(
+          AppBar(
+            title: Text(tr('下载选集')),
+            actions: [_selectAllButton(), const SizedBox(width: 8)],
+          ),
         ),
         body: SafeArea(
           top: false,

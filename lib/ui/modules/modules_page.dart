@@ -16,6 +16,7 @@ import '../settings/settings_rows.dart';
 import 'lan_transfer_dialog.dart';
 import 'module_install.dart';
 import '../settings/source_account_view.dart';
+import '../widgets/anime_glass.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/form_text_field.dart';
@@ -738,12 +739,14 @@ class _ModulesPageState extends State<ModulesPage>
     builder: (context, _) => AppScope.of(context).television
         ? _television()
         : Scaffold(
-            appBar: AppBar(
-              title: Text(tr('模块')),
-              actions: [?_refreshButton(), const SizedBox(width: 8)],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(48),
-                child: _tabBar(),
+            appBar: AnimeAppBar(
+              AppBar(
+                title: Text(tr('模块')),
+                actions: [?_refreshButton(), const SizedBox(width: 8)],
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(48),
+                  child: _tabBar(),
+                ),
               ),
             ),
             body: _body(),

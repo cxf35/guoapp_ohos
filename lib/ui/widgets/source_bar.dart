@@ -20,6 +20,7 @@ class SourceBar extends StatelessWidget {
     this.categories,
     this.leading = const [],
     this.actions = const [],
+    this.glass = true,
   });
   final List<Widget> leading;
   final String source;
@@ -32,6 +33,7 @@ class SourceBar extends StatelessWidget {
   final Widget? televisionLeading;
   final Widget? categories;
   final List<Widget> actions;
+  final bool glass;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +57,7 @@ class SourceBar extends StatelessWidget {
     return switch (form) {
       FormFactor.phone || FormFactor.pad => PageHeader(
         title: source,
+        glass: glass,
         actions: [
           ...leading,
           switcher,

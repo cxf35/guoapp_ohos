@@ -789,6 +789,7 @@ const englishTexts = <String, String>{
   '最近搜索': 'Recent searches',
   '浅色': 'Light',
   '深色': 'Dark',
+  '动漫': 'Anime',
   '自动识别设备': 'Detect device',
   '电视': 'TV',
   '手机': 'Phone',

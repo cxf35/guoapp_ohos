@@ -415,6 +415,7 @@ class _FollowPageState extends State<FollowPage> {
       child: selection == null
           ? PageHeader(
               key: const ValueKey(false),
+              glass: !frosted,
               title: tr('追剧'),
               actions: [
                 ?_refreshButtonFor(view, icon: false),
@@ -423,6 +424,7 @@ class _FollowPageState extends State<FollowPage> {
             )
           : PageHeader(
               key: const ValueKey(true),
+              glass: !frosted,
               title: tr('已选择 {0} 部', [selection.length]),
               actions: [
                 _selectAll(view),

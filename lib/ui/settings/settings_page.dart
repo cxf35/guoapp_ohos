@@ -12,6 +12,7 @@ import '../shell/app_shell.dart';
 import '../shell/page_transition.dart';
 import '../../page_animation.dart';
 import '../users/users_view.dart';
+import '../widgets/anime_glass.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/group_card.dart';
@@ -32,7 +33,7 @@ void openUsers(BuildContext context, LocalStore store) => openPage<void>(
   (context) => settingsSplit(context)
       ? SettingsPage(store: store, initialGroup: SettingsGroup.users)
       : Scaffold(
-          appBar: AppBar(title: Text(SettingsGroup.users.label)),
+          appBar: AnimeAppBar(AppBar(title: Text(SettingsGroup.users.label))),
           body: ListView(
             dragStartBehavior: AppScope.dragStartOf(context),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -77,7 +78,7 @@ class _NetworkSettingsPageState extends State<_NetworkSettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(SettingsGroup.network.label)),
+    appBar: AnimeAppBar(AppBar(title: Text(SettingsGroup.network.label))),
     body: ListView(
       dragStartBehavior: AppScope.dragStartOf(context),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -97,7 +98,7 @@ void _openFullPage(BuildContext context, String title, WidgetBuilder body) =>
     openPage<void>(
       context,
       (context) => Scaffold(
-        appBar: AppBar(title: Text(title)),
+        appBar: AnimeAppBar(AppBar(title: Text(title))),
         body: body(context),
       ),
     );
@@ -272,7 +273,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final scope = AppScope.of(context);
     final television = scope.television;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('设置'))),
+      appBar: AnimeAppBar(AppBar(title: Text(tr('设置')))),
       body: ListenableBuilder(
         listenable: Listenable.merge([widget.store, ?scope.webDavSync]),
         builder: (context, _) => ListView(
@@ -300,7 +301,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void _openGroup(SettingsGroup group) => openPage<void>(
     context,
     (context) => Scaffold(
-      appBar: AppBar(title: Text(group.label)),
+      appBar: AnimeAppBar(AppBar(title: Text(group.label))),
       body: ListView(
         dragStartBehavior: AppScope.dragStartOf(context),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

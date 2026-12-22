@@ -12,10 +12,12 @@ import '../../models.dart';
 import '../app_scope.dart';
 import '../cover_blur.dart';
 import '../shell/app_shell.dart';
+import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import '../shell/page_transition.dart';
 import '../../page_animation.dart';
 import '../detail/detail_page.dart';
+import '../widgets/anime_glass.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/category_tabs.dart';
 import '../widgets/choice_panel.dart';
@@ -239,6 +241,7 @@ class ExplorePageState extends State<ExplorePage> {
         listenable: widget.store,
         builder: (context, _) => SourceBar(
           source: source.name,
+          glass: form != FormFactor.phone,
           categories: desktop ? tabs : null,
           searchController: _search,
           recentSearches: widget.store.recentSearches,
@@ -291,14 +294,21 @@ class ExplorePageState extends State<ExplorePage> {
                     child: SlideOnScroll(
                       distance: -PageHeader.phoneHeight,
                       child: RepaintBoundary(
-                        child: ColoredBox(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surface.withValues(alpha: 0.88),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [sourceBar, tabs],
-                          ),
+                        child: Builder(
+                          builder: (context) {
+                            final header = Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [sourceBar, tabs],
+                            );
+                            return AppGlassTheme.of(context)
+                                ? AnimeGlassBar(child: header)
+                                : ColoredBox(
+                                    color: Theme.of(
+                                      context,
+                                    ).scaffoldBackgroundColor,
+                                    child: header,
+                                  );
+                          },
                         ),
                       ),
                     ),

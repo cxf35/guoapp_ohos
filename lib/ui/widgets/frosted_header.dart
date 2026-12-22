@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../header_preferences.dart';
+import '../theme/app_theme.dart';
 
 class FrostedPageHeader extends StatefulWidget {
   const FrostedPageHeader({
@@ -112,10 +113,12 @@ class _FrostedPageHeaderState extends State<FrostedPageHeader> {
     final contrast = MediaQuery.highContrastOf(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final surface = theme.scaffoldBackgroundColor;
+    final anime = AppGlassTheme.of(context);
+    final surface = anime ? Colors.white : theme.scaffoldBackgroundColor;
     final dark = colors.brightness == Brightness.dark;
     final active = TickerMode.valuesOf(context).enabled;
-    final opacity = widget.opacity.clamp(headerOpacityMin, headerOpacityMax);
+    final rawOpacity = widget.opacity.clamp(headerOpacityMin, headerOpacityMax);
+    final opacity = anime ? rawOpacity.clamp(0.45, 0.85) : rawOpacity;
     final ratio = MediaQuery.devicePixelRatioOf(context);
     final useShader =
         active &&

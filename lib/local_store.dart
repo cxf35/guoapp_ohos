@@ -25,7 +25,7 @@ enum SyncChange { deferred, progress, edit }
 const _usersFile = LocalFiles.marker;
 const _settingsFile = 'settings.json';
 const _displayModes = {'auto', 'television', 'phone', 'pad', 'window'};
-const _themeModes = {'light', 'dark', 'system'};
+const _themeModes = {'light', 'dark', 'anime'};
 const _languages = {'system', 'zh', 'en'};
 Map<String, String> get coverBlurLaunchModes => {
   'off': tr('关闭'),
@@ -723,7 +723,7 @@ class LocalStore extends ChangeNotifier {
 
   String get themeMode {
     final value = _settings['themeMode'];
-    return _themeModes.contains(value) ? value as String : 'system';
+    return _themeModes.contains(value) ? value as String : 'light';
   }
 
   String get language {
@@ -1601,8 +1601,7 @@ class LocalStore extends ChangeNotifier {
           if (!_sameDrama(merged, favorite)) {
             (favorites ??= Map.of(_favorites))[drama.id] = merged;
           }
-          final previousState =
-              states?[drama.id] ?? _followStates[drama.id]!;
+          final previousState = states?[drama.id] ?? _followStates[drama.id]!;
           final nextState = previousState.observe(merged);
           if (!_sameFollowState(nextState, previousState)) {
             (states ??= Map.of(_followStates))[drama.id] = nextState;
@@ -1900,7 +1899,8 @@ class LocalStore extends ChangeNotifier {
     }
     final profiles = _readProfiles(data['profiles']);
     if (data.containsKey('themeMode') &&
-        !_themeModes.contains(data['themeMode'])) {
+        !_themeModes.contains(data['themeMode']) &&
+        data['themeMode'] != 'system') {
       throw FormatException(tr('备份主题设置无效'));
     }
     if (data.containsKey('language') &&

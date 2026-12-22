@@ -11,6 +11,8 @@ import '../app_scope.dart';
 import '../shell/navigation_dock.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
+import '../widgets/anime_glass.dart';
+import '../widgets/app_background.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/frosted_header.dart';
 import '../widgets/group_card.dart';
@@ -21,7 +23,7 @@ import 'translation_tile.dart';
 Map<String, String> get themeModes => {
   'light': tr('浅色'),
   'dark': tr('深色'),
-  'system': tr('跟随系统'),
+  'anime': tr('动漫'),
 };
 
 Map<String, String> get displayModes => {
@@ -296,6 +298,7 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final anime = AppGlassTheme.of(context);
     return Semantics(
       selected: selected,
       button: true,
@@ -303,7 +306,9 @@ class _Choice extends StatelessWidget {
         radius: AppRadius.item,
         child: Material(
           color: selected
-              ? colors.accentOn(colors.surfaceContainer)
+              ? (anime
+                    ? Colors.white.withValues(alpha: .58)
+                    : colors.accentOn(colors.surfaceContainer))
               : Colors.transparent,
           animationDuration: Duration.zero,
           shape: smoothShape(
@@ -349,6 +354,52 @@ class _ModePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     const light = Color(0xffedf1f7);
     const dark = Color(0xff20232a);
+    if (mode == 'anime') {
+      return LayoutBuilder(
+        builder: (context, box) {
+          final height = (box.maxWidth * .46).clamp(54.0, 120.0);
+          return Container(
+            height: height,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  AppBackground.asset,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      const ColoredBox(color: Color(0xFFF7CAD6)),
+                ),
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: .38),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: .78),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 22,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
     return LayoutBuilder(
       builder: (context, box) => Container(
         height: (box.maxWidth * .46).clamp(54.0, 120.0),
@@ -816,7 +867,8 @@ class _HeaderPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final surface = colors.surface;
+    final anime = AppGlassTheme.of(context);
+    final surface = anime ? Colors.white : theme.scaffoldBackgroundColor;
     final dark = colors.brightness == Brightness.dark;
     final frosted = preferences.style == HeaderStyle.frostedGradient;
     final cards = [
@@ -953,7 +1005,9 @@ class _HeaderPreview extends StatelessWidget {
             )
           : Column(
               children: [
-                ColoredBox(color: surface, child: bar),
+                anime
+                    ? AnimeGlassBar(child: bar)
+                    : ColoredBox(color: surface, child: bar),
                 Expanded(child: grid),
               ],
             ),

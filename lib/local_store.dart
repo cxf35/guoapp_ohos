@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_language.dart';
@@ -769,6 +770,12 @@ class LocalStore extends ChangeNotifier {
       _cachedHeader ??= HeaderPreferences.fromJson(_map(_settings['header']));
   AnimePreferences get animePreferences =>
       _cachedAnime ??= AnimePreferences.fromJson(_map(_settings['anime']));
+  String? get animeBackgroundPath {
+    final raw = _settings['animeBackground'];
+    if (raw is! String || raw.isEmpty) return null;
+    return p.join(files.root.path, p.basename(raw));
+  }
+
   bool get translateContent => _backupFlag('translateContent');
   bool get blurCoversButton => _backupFlag('blurCoversButton');
   String get blurCoversLaunch => switch (_settings['blurCoversLaunch']) {
@@ -1148,6 +1155,38 @@ class LocalStore extends ChangeNotifier {
       _setting('header', value.toJson());
   Future<void> setAnimePreferences(AnimePreferences value) =>
       _setting('anime', value.toJson());
+
+  /// 自定义动漫背景：sourcePath 为 null 时恢复内置背景图。
+  Future<void> setAnimeBackground(String? sourcePath) => _queue(() async {
+    String? next;
+    if (sourcePath != null && sourcePath.trim().isNotEmpty) {
+      final source = File(sourcePath);
+      if (!await source.exists()) {
+        throw StateError(tr('所选图片不存在或无法读取'));
+      }
+      final rawExt = p.extension(sourcePath).toLowerCase();
+      const allowed = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif'};
+      final ext = allowed.contains(rawExt) ? rawExt : '.jpg';
+      final name =
+          'anime_background_${DateTime.now().microsecondsSinceEpoch}$ext';
+      await files.root.create(recursive: true);
+      final target = File(p.join(files.root.path, name));
+      await source.copy(target.path);
+      next = name;
+    }
+    final oldName = _settings['animeBackground'];
+    final updated = {..._settings};
+    if (next == null) {
+      updated.remove('animeBackground');
+    } else {
+      updated['animeBackground'] = next;
+    }
+    await _saveSettings(updated);
+    if (oldName is String && oldName.isNotEmpty && oldName != next) {
+      final old = File(p.join(files.root.path, p.basename(oldName)));
+      if (await old.exists()) await old.delete();
+    }
+  });
   Future<void> setTranslateContent(bool value) =>
       _setting('translateContent', value);
   Future<void> setBlurCoversButton(bool value) =>

@@ -503,7 +503,11 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
                             child: FocusTraversalGroup(
                               policy: _traversalPolicy,
                               child: anime
-                                  ? AppBackground(child: child!)
+                                  ? AppBackground(
+                                      backgroundPath:
+                                          store?.animeBackgroundPath,
+                                      child: child!,
+                                    )
                                   : child!,
                             ),
                           ),

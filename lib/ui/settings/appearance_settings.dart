@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker_ohos/file_picker_ohos.dart';
 import 'package:flutter/material.dart';
 
 import '../../anime_preferences.dart';
@@ -72,7 +75,10 @@ class AppearanceSettings extends StatelessWidget {
                       context,
                       () => store.setThemeMode(mode.key),
                     ),
-                    preview: _ModePreview(mode.key),
+                    preview: _ModePreview(
+                      mode.key,
+                      backgroundPath: store.animeBackgroundPath,
+                    ),
                   ),
                 ),
             ],
@@ -276,12 +282,48 @@ class _AnimeSection extends StatelessWidget {
   const _AnimeSection({required this.store});
   final LocalStore store;
 
+  Future<void> _pickBackground(BuildContext context) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+      );
+      final path = result?.files.single.path;
+      if (path == null || path.isEmpty) return;
+      if (!context.mounted) return;
+      await saveSetting(context, () => store.setAnimeBackground(path));
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$error')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final prefs = store.animePreferences;
+    final customBackground = store.animeBackgroundPath != null;
     return _Section(
       title: tr('动漫主题'),
       children: [
+        SettingsTile(
+          icon: Icons.image_outlined,
+          title: tr('自定义背景'),
+          subtitle: customBackground
+              ? tr('已使用自定义图片，点击更换')
+              : tr('从设备中选择一张图片作为动漫背景'),
+          onTap: () => _pickBackground(context),
+        ),
+        if (customBackground)
+          SettingsTile(
+            icon: Icons.wallpaper_outlined,
+            title: tr('恢复默认背景'),
+            subtitle: tr('还原为内置动漫背景图'),
+            onTap: () =>
+                saveSetting(context, () => store.setAnimeBackground(null)),
+          ),
         SliderTile(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
           title: tr('玻璃不透明度'),
@@ -415,8 +457,27 @@ class _Choice extends StatelessWidget {
 }
 
 class _ModePreview extends StatelessWidget {
-  const _ModePreview(this.mode);
+  const _ModePreview(this.mode, {this.backgroundPath});
   final String mode;
+  final String? backgroundPath;
+
+  Widget _animeImage() {
+    Widget fallback() => Image.asset(
+      AppBackground.asset,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFFF7CAD6)),
+    );
+    final path = backgroundPath;
+    if (path == null || path.isEmpty) return fallback();
+    final file = File(path);
+    if (!file.existsSync()) return fallback();
+    return Image.file(
+      file,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => fallback(),
+      key: ValueKey(path),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -438,12 +499,7 @@ class _ModePreview extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset(
-                  AppBackground.asset,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) =>
-                      const ColoredBox(color: Color(0xFFF7CAD6)),
-                ),
+                _animeImage(),
                 Center(
                   child: Container(
                     width: 42,

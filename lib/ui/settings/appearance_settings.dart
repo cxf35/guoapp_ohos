@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../anime_preferences.dart';
 import '../../app_language.dart';
 import '../../content_translation.dart';
 import '../../dock_preferences.dart';
@@ -86,6 +87,9 @@ class AppearanceSettings extends StatelessWidget {
         ),
       ],
     );
+    final anime = store.themeMode == 'anime'
+        ? _AnimeSection(store: store)
+        : null;
     final palette = _Section(
       title: tr('主题色'),
       children: [
@@ -235,7 +239,15 @@ class AppearanceSettings extends StatelessWidget {
         if (box.maxWidth < 920) {
           return Column(
             spacing: gap,
-            children: [theme, palette, ?dock, ?header, interface, content],
+            children: [
+              theme,
+              ?anime,
+              palette,
+              ?dock,
+              ?header,
+              interface,
+              content,
+            ],
           );
         }
         return Row(
@@ -246,7 +258,7 @@ class AppearanceSettings extends StatelessWidget {
               flex: 6,
               child: Column(
                 spacing: gap,
-                children: [theme, palette, ?dock, ?header],
+                children: [theme, ?anime, palette, ?dock, ?header],
               ),
             ),
             Expanded(
@@ -256,6 +268,59 @@ class AppearanceSettings extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _AnimeSection extends StatelessWidget {
+  const _AnimeSection({required this.store});
+  final LocalStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = store.animePreferences;
+    return _Section(
+      title: tr('动漫主题'),
+      children: [
+        SliderTile(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          title: tr('玻璃不透明度'),
+          subtitle: tr('设置块与顶栏的磨砂底色，0% 最通透'),
+          value: prefs.glassOpacity,
+          min: animeGlassOpacityMin,
+          max: animeGlassOpacityMax,
+          divisions: 40,
+          label: (value) => '${(value * 100).round()}%',
+          onChanged: (value) => saveSetting(
+            context,
+            () =>
+                store.setAnimePreferences(prefs.copyWith(glassOpacity: value)),
+          ),
+        ),
+        SliderTile(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          title: tr('玻璃模糊'),
+          subtitle: tr('数值越大背景越模糊，0 为清晰原图'),
+          value: prefs.blur,
+          min: animeBlurMin,
+          max: animeBlurMax,
+          divisions: 24,
+          label: (value) => value.toStringAsFixed(1),
+          onChanged: (value) => saveSetting(
+            context,
+            () => store.setAnimePreferences(prefs.copyWith(blur: value)),
+          ),
+        ),
+        SettingsTile(
+          icon: Icons.restart_alt_rounded,
+          title: tr('恢复默认'),
+          subtitle: tr('玻璃不透明度 20% · 模糊 5.0'),
+          onTap: () => saveSetting(
+            context,
+            () => store.setAnimePreferences(const AnimePreferences()),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -298,7 +363,8 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final anime = AppGlassTheme.of(context);
+    final glass = AppGlassTheme.styleOf(context);
+    final anime = glass.enabled;
     return Semantics(
       selected: selected,
       button: true,
@@ -307,7 +373,9 @@ class _Choice extends StatelessWidget {
         child: Material(
           color: selected
               ? (anime
-                    ? Colors.white.withValues(alpha: .22)
+                    ? Colors.white.withValues(
+                        alpha: (glass.opacity * 1.1).clamp(0.0, 0.85),
+                      )
                     : colors.accentOn(colors.surfaceContainer))
               : Colors.transparent,
           animationDuration: Duration.zero,

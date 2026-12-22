@@ -790,6 +790,13 @@ const englishTexts = <String, String>{
   '浅色': 'Light',
   '深色': 'Dark',
   '动漫': 'Anime',
+  '动漫主题': 'Anime theme',
+  '玻璃不透明度': 'Glass opacity',
+  '设置块与顶栏的磨砂底色，0% 最通透': 'Frosted tint for cards and top bars; 0% is clearest',
+  '玻璃模糊': 'Glass blur',
+  '数值越大背景越模糊，0 为清晰原图':
+      'Higher blurs the background more; 0 shows the original image',
+  '玻璃不透明度 20% · 模糊 5.0': 'Glass opacity 20% · blur 5.0',
   '自动识别设备': 'Detect device',
   '电视': 'TV',
   '手机': 'Phone',
@@ -1391,7 +1398,8 @@ const englishTexts = <String, String>{
   '液态玻璃': 'Liquid glass',
   '不透明度': 'Opacity',
   '滚动时自动收起底栏': 'Auto-hide bottom bar on scroll',
-  '向下浏览列表时自动隐藏底栏，关闭后始终固定': 'Hide bottom bar when scrolling down; keep fixed when off',
+  '向下浏览列表时自动隐藏底栏，关闭后始终固定':
+      'Hide bottom bar when scrolling down; keep fixed when off',
   '备份底栏设置无效': 'Invalid bottom bar settings in backup',
   '顶栏': 'Top bar',
   '渐变磨砂': 'Frosted gradient',

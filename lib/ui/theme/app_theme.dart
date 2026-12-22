@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../anime_preferences.dart';
 import 'motion.dart';
 
 // Adapted from LimbusCalc's lib/app_theme.dart (GPL-3.0).
@@ -17,19 +18,38 @@ abstract final class AppRadius {
 /// 标记当前是否使用「动漫」主题，供透明玻璃控件读取。
 @immutable
 class AppGlassTheme extends ThemeExtension<AppGlassTheme> {
-  const AppGlassTheme({this.enabled = false});
+  const AppGlassTheme({
+    this.enabled = false,
+    this.opacity = animeGlassOpacityDefault,
+    this.blur = animeBlurDefault,
+  });
   final bool enabled;
+  final double opacity;
+  final double blur;
 
   static bool of(BuildContext context) =>
       Theme.of(context).extension<AppGlassTheme>()?.enabled ?? false;
 
-  @override
-  AppGlassTheme copyWith({bool? enabled}) =>
-      AppGlassTheme(enabled: enabled ?? this.enabled);
+  static AppGlassTheme styleOf(BuildContext context) =>
+      Theme.of(context).extension<AppGlassTheme>() ?? const AppGlassTheme();
 
   @override
-  AppGlassTheme lerp(covariant AppGlassTheme? other, double t) =>
-      t < .5 ? this : (other ?? this);
+  AppGlassTheme copyWith({bool? enabled, double? opacity, double? blur}) =>
+      AppGlassTheme(
+        enabled: enabled ?? this.enabled,
+        opacity: opacity ?? this.opacity,
+        blur: blur ?? this.blur,
+      );
+
+  @override
+  AppGlassTheme lerp(covariant AppGlassTheme? other, double t) {
+    if (other == null) return this;
+    return AppGlassTheme(
+      enabled: t < .5 ? enabled : other.enabled,
+      opacity: opacity + (other.opacity - opacity) * t,
+      blur: blur + (other.blur - blur) * t,
+    );
+  }
 }
 
 extension NavigationColors on ColorScheme {
@@ -198,15 +218,21 @@ abstract final class AppTheme {
     required bool television,
     bool pureBlack = false,
     bool anime = false,
+    double animeOpacity = animeGlassOpacityDefault,
+    double animeBlur = animeBlurDefault,
   }) {
     final dark = brightness == Brightness.dark;
     final white = seed == Colors.white;
     final seeded = _seeded(seed, brightness);
+    final glass = animeOpacity
+        .clamp(animeGlassOpacityMin, animeGlassOpacityMax)
+        .toDouble();
+    final blur = animeBlur.clamp(animeBlurMin, animeBlurMax).toDouble();
     final ink = dark ? const Color(0xFFE9EAEC) : const Color(0xFF17212F);
     final muted = dark ? const Color(0xFFA5A8AF) : const Color(0xFF526071);
     final border = dark ? const Color(0xFF3D3F44) : const Color(0xFFE2E7EE);
     final card = anime
-        ? Colors.white.withValues(alpha: .12)
+        ? Colors.white.withValues(alpha: glass * .60)
         : dark
         ? const Color(0xFF252628)
         : Colors.white;
@@ -242,13 +268,27 @@ abstract final class AppTheme {
     );
     if (anime) {
       scheme = scheme.copyWith(
-        surface: Colors.white.withValues(alpha: .55),
-        surfaceContainerLowest: Colors.white.withValues(alpha: .24),
-        surfaceContainerLow: Colors.white.withValues(alpha: .22),
-        surfaceContainer: Colors.white.withValues(alpha: .16),
-        surfaceContainerHigh: Colors.white.withValues(alpha: .13),
-        surfaceContainerHighest: Colors.white.withValues(alpha: .11),
-        secondaryContainer: Colors.white.withValues(alpha: .18),
+        surface: Colors.white.withValues(
+          alpha: (glass * 2.75).clamp(0.0, 0.90),
+        ),
+        surfaceContainerLowest: Colors.white.withValues(
+          alpha: (glass * 1.20).clamp(0.0, 0.90),
+        ),
+        surfaceContainerLow: Colors.white.withValues(
+          alpha: (glass * 1.10).clamp(0.0, 0.90),
+        ),
+        surfaceContainer: Colors.white.withValues(
+          alpha: (glass * .80).clamp(0.0, 0.90),
+        ),
+        surfaceContainerHigh: Colors.white.withValues(
+          alpha: (glass * .65).clamp(0.0, 0.90),
+        ),
+        surfaceContainerHighest: Colors.white.withValues(
+          alpha: (glass * .55).clamp(0.0, 0.90),
+        ),
+        secondaryContainer: Colors.white.withValues(
+          alpha: (glass * .90).clamp(0.0, 0.90),
+        ),
         onSecondaryContainer: ink,
         outline: Colors.white.withValues(alpha: .68),
         outlineVariant: Colors.white.withValues(alpha: .50),
@@ -267,12 +307,12 @@ abstract final class AppTheme {
       );
     }
     final field = anime
-        ? Colors.white.withValues(alpha: .18)
+        ? Colors.white.withValues(alpha: glass * .90)
         : dark
         ? const Color(0xFF303135)
         : const Color(0xFFF1F3F6);
     final hover = anime
-        ? Colors.white.withValues(alpha: .15)
+        ? Colors.white.withValues(alpha: glass * .75)
         : dark
         ? const Color(0xFF37383C)
         : const Color(0xFFE9ECF0);
@@ -316,10 +356,10 @@ abstract final class AppTheme {
       textTheme: textTheme,
       scaffoldBackgroundColor: anime ? Colors.transparent : scheme.surface,
       canvasColor: anime ? Colors.transparent : scheme.surfaceContainer,
-      extensions: [AppGlassTheme(enabled: anime)],
+      extensions: [AppGlassTheme(enabled: anime, opacity: glass, blur: blur)],
       dividerColor: anime ? Colors.white.withValues(alpha: .45) : border,
       hoverColor: anime
-          ? Colors.white.withValues(alpha: .15)
+          ? Colors.white.withValues(alpha: glass * .75)
           : dark
           ? const Color(0xFF2E2F32)
           : const Color(0xFFF5F7FA),

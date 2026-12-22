@@ -12,6 +12,7 @@ import 'drama_skip_range.dart';
 import 'follow_state.dart';
 import 'header_preferences.dart';
 import 'local_files.dart';
+import 'anime_preferences.dart';
 import 'local_profiles.dart';
 import 'local_snapshot.dart';
 import 'models.dart';
@@ -177,6 +178,7 @@ class LocalStore extends ChangeNotifier {
   DownloadPreferences? _cachedDownload;
   DockPreferences? _cachedDock;
   HeaderPreferences? _cachedHeader;
+  AnimePreferences? _cachedAnime;
   LocalProfile? _cachedProfile;
   List<SourceSite>? _cachedSources;
   List<SourceSite>? _cachedSourceValues;
@@ -194,6 +196,7 @@ class LocalStore extends ChangeNotifier {
     _cachedDownload = null;
     _cachedDock = null;
     _cachedHeader = null;
+    _cachedAnime = null;
     _cachedProfile = null;
     _cachedSources = null;
     _cachedSourceValues = null;
@@ -221,6 +224,7 @@ class LocalStore extends ChangeNotifier {
     pageAnimation,
     dockPreferences,
     headerPreferences,
+    animePreferences,
     source,
     SourceSite.values,
   );
@@ -763,6 +767,8 @@ class LocalStore extends ChangeNotifier {
       _cachedDock ??= DockPreferences.fromJson(_map(_settings['dock']));
   HeaderPreferences get headerPreferences =>
       _cachedHeader ??= HeaderPreferences.fromJson(_map(_settings['header']));
+  AnimePreferences get animePreferences =>
+      _cachedAnime ??= AnimePreferences.fromJson(_map(_settings['anime']));
   bool get translateContent => _backupFlag('translateContent');
   bool get blurCoversButton => _backupFlag('blurCoversButton');
   String get blurCoversLaunch => switch (_settings['blurCoversLaunch']) {
@@ -1140,6 +1146,8 @@ class LocalStore extends ChangeNotifier {
       _setting('dock', value.toJson());
   Future<void> setHeaderPreferences(HeaderPreferences value) =>
       _setting('header', value.toJson());
+  Future<void> setAnimePreferences(AnimePreferences value) =>
+      _setting('anime', value.toJson());
   Future<void> setTranslateContent(bool value) =>
       _setting('translateContent', value);
   Future<void> setBlurCoversButton(bool value) =>
@@ -1876,6 +1884,7 @@ class LocalStore extends ChangeNotifier {
       'blurCoversLaunch': blurCoversLaunch,
       'dock': dockPreferences.toJson(),
       'header': headerPreferences.toJson(),
+      'anime': animePreferences.toJson(),
       'forceLogin': forceLogin,
       'sourceSwitches': _map(_settings['sourceSwitches']),
       'sourceOrder': sourceOrder,
@@ -1924,6 +1933,10 @@ class LocalStore extends ChangeNotifier {
     if (data.containsKey('header') &&
         !HeaderPreferences.isValidBackupJson(data['header'])) {
       throw FormatException(tr('备份顶栏设置无效'));
+    }
+    if (data.containsKey('anime') &&
+        !AnimePreferences.isValidBackupJson(data['anime'])) {
+      throw FormatException(tr('备份主题设置无效'));
     }
     if (data.containsKey('forceLogin') && data['forceLogin'] is! bool) {
       throw FormatException(tr('备份登录设置无效'));
@@ -2061,6 +2074,10 @@ class LocalStore extends ChangeNotifier {
         if (data['header'] case final Map header)
           'header': HeaderPreferences.fromJson(
             Map<String, dynamic>.from(header),
+          ).toJson(),
+        if (data['anime'] case final Map anime)
+          'anime': AnimePreferences.fromJson(
+            Map<String, dynamic>.from(anime),
           ).toJson(),
       },
       _usersFile: {

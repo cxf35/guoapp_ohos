@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// 全应用统一的背景图，位于所有页面与弹层的最底层。
 class AppBackground extends StatelessWidget {
   const AppBackground({super.key, required this.child});
@@ -10,9 +12,10 @@ class AppBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final style = AppGlassTheme.styleOf(context);
     final scrim = dark
         ? Colors.black.withValues(alpha: 0.48)
-        : Colors.white.withValues(alpha: 0.04);
+        : Colors.white.withValues(alpha: (style.opacity * .20).clamp(0.0, .30));
     return Stack(
       fit: StackFit.expand,
       children: [

@@ -25,8 +25,6 @@ class GroupCard extends StatelessWidget {
     }
     return AnimeGlass(
       radius: AppRadius.card,
-      blur: 5,
-      color: Colors.white.withValues(alpha: .08),
       child: Material(type: MaterialType.transparency, child: content),
     );
   }

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../anime_preferences.dart';
 import '../app_build.dart';
 import '../app_device.dart';
 import '../app_language.dart';
@@ -63,7 +64,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   int? _profileEpoch;
   var _television = false;
   var _phone = false;
-  (Color, bool, bool, bool)? _themeKey;
+  (Color, bool, bool, bool, AnimePreferences)? _themeKey;
   CoverBlur? _coverBlur;
   late (ThemeData, ThemeData) _themes;
   WebDavSyncController? _webDavSync;
@@ -411,14 +412,17 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     final pureBlack = store?.pureBlack ?? false;
     final mode = store?.themeMode ?? 'light';
     final anime = mode == 'anime';
+    final animePrefs = store?.animePreferences ?? const AnimePreferences();
     final paletteChanged = _themeKey?.$1 != seed;
-    if ((seed, television, pureBlack, anime) != _themeKey) {
-      _themeKey = (seed, television, pureBlack, anime);
+    if ((seed, television, pureBlack, anime, animePrefs) != _themeKey) {
+      _themeKey = (seed, television, pureBlack, anime, animePrefs);
       final light = AppTheme.build(
         seed,
         Brightness.light,
         television: television,
         anime: anime,
+        animeOpacity: animePrefs.glassOpacity,
+        animeBlur: animePrefs.blur,
       );
       _themes = (
         light,

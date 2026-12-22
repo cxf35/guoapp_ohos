@@ -113,12 +113,15 @@ class _FrostedPageHeaderState extends State<FrostedPageHeader> {
     final contrast = MediaQuery.highContrastOf(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final anime = AppGlassTheme.of(context);
+    final glassStyle = AppGlassTheme.styleOf(context);
+    final anime = glassStyle.enabled;
     final surface = anime ? Colors.white : theme.scaffoldBackgroundColor;
     final dark = colors.brightness == Brightness.dark;
     final active = TickerMode.valuesOf(context).enabled;
     final rawOpacity = widget.opacity.clamp(headerOpacityMin, headerOpacityMax);
-    final opacity = anime ? rawOpacity.clamp(0.16, 0.55) : rawOpacity;
+    final opacity = anime
+        ? (rawOpacity * glassStyle.opacity).clamp(0.0, 0.85)
+        : rawOpacity;
     final ratio = MediaQuery.devicePixelRatioOf(context);
     final useShader =
         active &&

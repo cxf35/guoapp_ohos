@@ -30,7 +30,6 @@ import 'theme/app_theme.dart';
 import 'theme/motion.dart';
 import 'theme/system_color.dart';
 import 'users/unlock_page.dart';
-import 'widgets/anime_splash.dart';
 import 'widgets/app_background.dart';
 import 'widgets/focus_ring.dart';
 
@@ -66,8 +65,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   var _television = false;
   var _phone = false;
   (Color, bool, bool, bool, AnimePreferences)? _themeKey;
-  bool _animeSplashSeen = false;
-  bool _animeSplashDone = true;
   CoverBlur? _coverBlur;
   late (ThemeData, ThemeData) _themes;
   WebDavSyncController? _webDavSync;
@@ -415,10 +412,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     final pureBlack = store?.pureBlack ?? false;
     final mode = store?.themeMode ?? 'light';
     final anime = mode == 'anime';
-    if (store != null && !_animeSplashSeen) {
-      _animeSplashSeen = true;
-      _animeSplashDone = !anime;
-    }
     final animePrefs = store?.animePreferences ?? const AnimePreferences();
     final paletteChanged = _themeKey?.$1 != seed;
     if ((seed, television, pureBlack, anime, animePrefs) != _themeKey) {
@@ -451,7 +444,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
             : FocusHighlightStrategy.alwaysTouch,
       );
     }
-    final baseHome = switch (store) {
+    final home = switch (store) {
       null => _BootScreen(
         error: widget.bootstrapError,
         onRetry: widget.onRetry,
@@ -463,21 +456,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
         child: AppShell(key: _shellKey(store.profileEpoch), store: store),
       ),
     };
-    final home = !_animeSplashDone && store != null && anime
-        ? Stack(
-            fit: StackFit.expand,
-            children: [
-              baseHome,
-              AnimeSplash(
-                key: const ValueKey('anime-splash'),
-                backgroundPath: store.animeBackgroundPath,
-                onFinished: () {
-                  if (mounted) setState(() => _animeSplashDone = true);
-                },
-              ),
-            ],
-          )
-        : baseHome;
     return MaterialApp(
       navigatorKey: appNavigatorKey,
       title: appName,
@@ -569,24 +547,37 @@ class _BootScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 24,
-          children: [
-            if (error == null) const CircularProgressIndicator(),
-            Text(
-              error ?? tr('正在打开{0}', [appName]),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (error != null && onRetry != null)
-              FilledButton(onPressed: onRetry, child: Text(tr('重新打开'))),
-          ],
+    backgroundColor: Colors.black,
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        AppBackground.image(null),
+        ColoredBox(
+          color: Colors.black.withValues(alpha: error == null ? .10 : .45),
         ),
-      ),
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 24,
+              children: [
+                if (error == null)
+                  const CircularProgressIndicator(color: Colors.white),
+                Text(
+                  error ?? tr('正在打开{0}', [appName]),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleMedium?.copyWith(color: Colors.white),
+                ),
+                if (error != null && onRetry != null)
+                  FilledButton(onPressed: onRetry, child: Text(tr('重新打开'))),
+              ],
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }

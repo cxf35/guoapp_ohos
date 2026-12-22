@@ -17,12 +17,7 @@ Flutter 多端独立短剧 / 影视应用，手机、平板、电脑、电视和
 
 ---
 
-本项目改编自 [fish2018](https://github.com/fish2018) 的源码，fork 自 [Xanerix/guoapp](https://github.com/Xanerix/guoapp) 并新增鸿蒙 HarmonyOS 适配，分两个版本发布：
-
-| 版本 | 站源 | 分支 | 安装包前缀 | 鸿蒙包名 |
-| --- | --- | --- | --- | --- |
-| **小果影视**（全站源版） | 含全部站源，可在设置里逐个开关 | `xiaoguo` | `guoapp-` | `com.guoapp.all` |
-| **红果鉴**（停止更新） | 只含红果站源，停留在 1.0.8+108 | `main` | `hongguojian-` | `com.guoapp.phoenix` |
+本项目改编自 [fish2018](https://github.com/fish2018) 的源码，fork 自 [Xanerix/guoapp](https://github.com/Xanerix/guoapp) 并新增鸿蒙 HarmonyOS 适配
 
 安装包不内置站源，站源以模块形式在 **我的 › 模块** 安装，操作见 [使用说明](#使用说明)。
 

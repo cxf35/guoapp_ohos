@@ -29,6 +29,7 @@ import 'theme/app_theme.dart';
 import 'theme/motion.dart';
 import 'theme/system_color.dart';
 import 'users/unlock_page.dart';
+import 'widgets/app_background.dart';
 import 'widgets/focus_ring.dart';
 
 class DuanjuApp extends StatefulWidget {
@@ -487,7 +488,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
                           child: FocusOutlineLayer(
                             child: FocusTraversalGroup(
                               policy: _traversalPolicy,
-                              child: child!,
+                              child: AppBackground(child: child!),
                             ),
                           ),
                         ),

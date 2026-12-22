@@ -816,7 +816,7 @@ class _HeaderPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final surface = theme.scaffoldBackgroundColor;
+    final surface = colors.surface;
     final dark = colors.brightness == Brightness.dark;
     final frosted = preferences.style == HeaderStyle.frostedGradient;
     final cards = [

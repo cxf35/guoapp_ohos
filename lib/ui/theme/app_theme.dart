@@ -267,7 +267,7 @@ abstract final class AppTheme {
       brightness: brightness,
       fontFamilyFallback: cjkFontFallback,
       textTheme: textTheme,
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: Colors.transparent,
       canvasColor: scheme.surfaceContainer,
       dividerColor: border,
       hoverColor: dark ? const Color(0xFF2E2F32) : const Color(0xFFF5F7FA),

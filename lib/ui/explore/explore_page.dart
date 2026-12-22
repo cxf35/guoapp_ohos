@@ -292,7 +292,9 @@ class ExplorePageState extends State<ExplorePage> {
                       distance: -PageHeader.phoneHeight,
                       child: RepaintBoundary(
                         child: ColoredBox(
-                          color: Theme.of(context).scaffoldBackgroundColor,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surface.withValues(alpha: 0.88),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [sourceBar, tabs],

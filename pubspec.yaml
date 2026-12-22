@@ -113,3 +113,4 @@ flutter:
     - shaders/header_glass.frag
   assets:
     - assets/danmaku_emoji/
+    - assets/images/

@@ -226,6 +226,7 @@ class LocalStore extends ChangeNotifier {
     dockPreferences,
     headerPreferences,
     animePreferences,
+    animeBackgroundPath,
     source,
     SourceSite.values,
   );

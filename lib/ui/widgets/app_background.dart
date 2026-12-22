@@ -14,11 +14,14 @@ class AppBackground extends StatelessWidget {
   /// 动漫主题下用户自定义的背景图路径；为空或不可读时回退到内置图。
   final String? backgroundPath;
 
-  static Widget _image(String? customPath) {
+  static Widget image(
+    String? customPath, {
+    Alignment alignment = const Alignment(0, -0.08),
+  }) {
     Widget fallback() => Image.asset(
       asset,
       fit: BoxFit.cover,
-      alignment: const Alignment(0, -0.08),
+      alignment: alignment,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -30,7 +33,7 @@ class AppBackground extends StatelessWidget {
     return Image.file(
       file,
       fit: BoxFit.cover,
-      alignment: const Alignment(0, -0.08),
+      alignment: alignment,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => fallback(),
@@ -48,7 +51,7 @@ class AppBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        RepaintBoundary(child: _image(backgroundPath)),
+        RepaintBoundary(child: image(backgroundPath)),
         ColoredBox(color: scrim),
         child,
       ],

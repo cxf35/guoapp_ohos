@@ -93,6 +93,8 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
   double _pinchBase = 1;
   double _zoom = 1;
   bool _snapping = false;
+  final Set<String> _liked = {};
+  Offset? _doubleTapPosition;
 
   PlaybackSession get _session => widget.handle.session;
 
@@ -213,9 +215,41 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
 
   void _doubleTap() {
     if (!_session.ready || _session.error != null) return;
+    final width = context.size?.width ?? MediaQuery.sizeOf(context).width;
+    final dx = _doubleTapPosition?.dx ?? width / 2;
+    _doubleTapPosition = null;
     setState(_wake);
     unawaited(HapticFeedback.selectionClick());
-    _session.togglePlayback();
+    // 中间三分之一：播放/暂停；左右两侧：快退/快进 10 秒。
+    if (dx < width / 3) {
+      _stepSeek(-10);
+    } else if (dx > width * 2 / 3) {
+      _stepSeek(10);
+    } else {
+      _session.togglePlayback();
+    }
+  }
+
+  void _stepSeek(int seconds) {
+    final target = _session.seekBy(seconds);
+    if (target == null) return;
+    _say(tr('{0} {1} 秒', [seconds > 0 ? tr('快进') : tr('快退'), seconds.abs()]));
+  }
+
+  void _toggleLike(Drama drama) {
+    unawaited(HapticFeedback.selectionClick());
+    setState(() {
+      if (!_liked.add(drama.id)) _liked.remove(drama.id);
+    });
+  }
+
+  Future<void> _toggleFollow(Drama drama) async {
+    unawaited(HapticFeedback.selectionClick());
+    try {
+      await widget.store.toggleFavorite(drama);
+    } catch (failure) {
+      if (mounted) _say('$failure');
+    }
   }
 
   bool get _chromeShown =>
@@ -508,10 +542,8 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
   Future<void> _openComments() {
     final repository = AppScope.of(context).repository;
     return _sheet(
-      (_) => CommentsSheet(
-        repository: repository,
-        drama: _session.detail.drama,
-      ),
+      (_) =>
+          CommentsSheet(repository: repository, drama: _session.detail.drama),
     );
   }
 
@@ -696,6 +728,9 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _pinching || _session.locked ? null : _tapScreen,
+                onDoubleTapDown: _pinching || _session.locked
+                    ? null
+                    : (details) => _doubleTapPosition = details.localPosition,
                 onDoubleTap: _pinching || _session.locked ? null : _doubleTap,
                 onLongPressStart: _pinching || _session.locked
                     ? null
@@ -810,7 +845,8 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
         Center(
           child: FadePresence(
             scaleFrom: .8,
-            child: session.ready &&
+            child:
+                session.ready &&
                     session.error == null &&
                     session.paused &&
                     !session.locked
@@ -1089,62 +1125,84 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     return '$value';
   }
 
-  Widget _socialRail(Drama drama, {required VoidCallback onComments}) {
-    const shadow = [Shadow(color: Color(0x88000000), blurRadius: 6)];
-    Widget item(IconData icon, String count, String label) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 30, color: Colors.white, shadows: shadow),
-        const SizedBox(height: 2),
-        Text(
-          _formatCount(count),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            shadows: shadow,
-          ),
-        ),
-      ],
-    );
-    final items = [
-      if (drama.likeCount.isNotEmpty)
-        IgnorePointer(
-          child: Semantics(
-            label: '${tr('点赞')} ${_formatCount(drama.likeCount)}',
-            child: item(Icons.favorite_border_rounded, drama.likeCount, tr('点赞')),
-          ),
-        ),
-      if (drama.favoriteCount.isNotEmpty)
-        IgnorePointer(
-          child: Semantics(
-            label: '${tr('收藏')} ${_formatCount(drama.favoriteCount)}',
+  Widget _socialRail(
+    Drama drama, {
+    required VoidCallback onComments,
+  }) => ListenableBuilder(
+    listenable: widget.store,
+    builder: (context, _) {
+      const shadow = [Shadow(color: Color(0x88000000), blurRadius: 6)];
+      final liked = _liked.contains(drama.id);
+      final followed = widget.store.isFavorite(drama.id);
+      Widget item(IconData icon, String count, {Color color = Colors.white}) =>
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 30, color: color, shadows: shadow),
+              const SizedBox(height: 2),
+              Text(
+                _formatCount(count),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  shadows: shadow,
+                ),
+              ),
+            ],
+          );
+      Widget button({
+        required Key key,
+        required VoidCallback onTap,
+        required String label,
+        required Widget child,
+      }) => GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Semantics(button: true, label: label, child: child),
+      );
+      final items = [
+        if (drama.likeCount.isNotEmpty)
+          button(
+            key: const ValueKey('like-button'),
+            onTap: () => _toggleLike(drama),
+            label:
+                '${liked ? tr('已点赞') : tr('点赞')} ${_formatCount(drama.likeCount)}',
             child: item(
-              Icons.star_border_rounded,
+              liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              drama.likeCount,
+              color: liked ? const Color(0xFFFF4D6D) : Colors.white,
+            ),
+          ),
+        if (drama.favoriteCount.isNotEmpty)
+          button(
+            key: const ValueKey('favorite-button'),
+            onTap: () => unawaited(_toggleFollow(drama)),
+            label:
+                '${followed ? tr('已追剧') : tr('收藏')} ${_formatCount(drama.favoriteCount)}',
+            child: item(
+              followed ? Icons.star_rounded : Icons.star_border_rounded,
               drama.favoriteCount,
-              tr('收藏'),
+              color: followed ? const Color(0xFFFFD54F) : Colors.white,
             ),
           ),
-        ),
-      if (drama.commentCount.isNotEmpty)
-        GestureDetector(
-          key: const ValueKey('open-comments'),
-          behavior: HitTestBehavior.opaque,
-          onTap: onComments,
-          child: Semantics(
-            button: true,
+        if (drama.commentCount.isNotEmpty)
+          button(
+            key: const ValueKey('open-comments'),
+            onTap: onComments,
             label: '${tr('评论')} ${_formatCount(drama.commentCount)}',
-            child: item(
-              Icons.chat_bubble_outline_rounded,
-              drama.commentCount,
-              tr('评论'),
-            ),
+            child: item(Icons.chat_bubble_outline_rounded, drama.commentCount),
           ),
-        ),
-    ];
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Column(mainAxisSize: MainAxisSize.min, spacing: 14, children: items);
-  }
+      ];
+      if (items.isEmpty) return const SizedBox.shrink();
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 14,
+        children: items,
+      );
+    },
+  );
 
   Widget _seekBubble(double value) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -1304,35 +1362,7 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
     );
   }
 
-  Widget _cleanLockButton() {
-    const shadow = [Shadow(color: Color(0x88000000), blurRadius: 6)];
-    return Semantics(
-      button: true,
-      label: tr('锁定屏幕'),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _lock,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: const Color(0xAD0C0F16),
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white24),
-            boxShadow: const [
-              BoxShadow(color: Color(0x47000000), blurRadius: 14, offset: Offset(0, 4)),
-            ],
-          ),
-          child: const Icon(
-            Icons.lock_outline_rounded,
-            size: 21,
-            color: Color(0xF0FFFFFF),
-            shadows: shadow,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _cleanLockButton() => _AutoFadeLockButton(onTap: _lock);
 
   Widget _boostBadge() => Container(
     height: 32,
@@ -1689,6 +1719,74 @@ class SeasonSheet extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AutoFadeLockButton extends StatefulWidget {
+  const _AutoFadeLockButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_AutoFadeLockButton> createState() => _AutoFadeLockButtonState();
+}
+
+class _AutoFadeLockButtonState extends State<_AutoFadeLockButton> {
+  Timer? _timer;
+  bool _dim = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _dim = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const shadow = [Shadow(color: Color(0x88000000), blurRadius: 6)];
+    return Semantics(
+      button: true,
+      label: tr('锁定屏幕'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedOpacity(
+          opacity: _dim ? .5 : 1,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xAD0C0F16),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white24),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x47000000),
+                  blurRadius: 14,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.lock_outline_rounded,
+              size: 21,
+              color: Color(0xF0FFFFFF),
+              shadows: shadow,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

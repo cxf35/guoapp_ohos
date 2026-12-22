@@ -30,6 +30,7 @@ import 'theme/app_theme.dart';
 import 'theme/motion.dart';
 import 'theme/system_color.dart';
 import 'users/unlock_page.dart';
+import 'widgets/anime_splash.dart';
 import 'widgets/app_background.dart';
 import 'widgets/focus_ring.dart';
 
@@ -65,6 +66,8 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   var _television = false;
   var _phone = false;
   (Color, bool, bool, bool, AnimePreferences)? _themeKey;
+  bool _animeSplashSeen = false;
+  bool _animeSplashDone = true;
   CoverBlur? _coverBlur;
   late (ThemeData, ThemeData) _themes;
   WebDavSyncController? _webDavSync;
@@ -412,6 +415,10 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     final pureBlack = store?.pureBlack ?? false;
     final mode = store?.themeMode ?? 'light';
     final anime = mode == 'anime';
+    if (store != null && !_animeSplashSeen) {
+      _animeSplashSeen = true;
+      _animeSplashDone = !anime;
+    }
     final animePrefs = store?.animePreferences ?? const AnimePreferences();
     final paletteChanged = _themeKey?.$1 != seed;
     if ((seed, television, pureBlack, anime, animePrefs) != _themeKey) {
@@ -444,6 +451,33 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
             : FocusHighlightStrategy.alwaysTouch,
       );
     }
+    final baseHome = switch (store) {
+      null => _BootScreen(
+        error: widget.bootstrapError,
+        onRetry: widget.onRetry,
+      ),
+      LocalStore(acceptedTerms: < termsVersion) => TermsPage(store: store),
+      LocalStore(locked: true) => UnlockPage(store: store),
+      _ => DeviceRegistrationGate(
+        store: store,
+        child: AppShell(key: _shellKey(store.profileEpoch), store: store),
+      ),
+    };
+    final home = !_animeSplashDone && store != null && anime
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              baseHome,
+              AnimeSplash(
+                key: const ValueKey('anime-splash'),
+                backgroundPath: store.animeBackgroundPath,
+                onFinished: () {
+                  if (mounted) setState(() => _animeSplashDone = true);
+                },
+              ),
+            ],
+          )
+        : baseHome;
     return MaterialApp(
       navigatorKey: appNavigatorKey,
       title: appName,
@@ -523,18 +557,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
       ),
       themeAnimationDuration: paletteChanged ? Duration.zero : Motion.long,
       themeAnimationCurve: Motion.standard,
-      home: switch (store) {
-        null => _BootScreen(
-          error: widget.bootstrapError,
-          onRetry: widget.onRetry,
-        ),
-        LocalStore(acceptedTerms: < termsVersion) => TermsPage(store: store),
-        LocalStore(locked: true) => UnlockPage(store: store),
-        _ => DeviceRegistrationGate(
-          store: store,
-          child: AppShell(key: _shellKey(store.profileEpoch), store: store),
-        ),
-      },
+      home: home,
     );
   }
 }

@@ -285,7 +285,8 @@ class _AnimeSection extends StatelessWidget {
   Future<void> _pickBackground(BuildContext context) async {
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
+        // 用系统文件选择器从文件夹（如下载目录）里选图，不限于相册。
+        type: FileType.any,
         allowMultiple: false,
       );
       final path = result?.files.single.path;
@@ -313,7 +314,7 @@ class _AnimeSection extends StatelessWidget {
           title: tr('自定义背景'),
           subtitle: customBackground
               ? tr('已使用自定义图片，点击更换')
-              : tr('从设备中选择一张图片作为动漫背景'),
+              : tr('从文件管理或下载文件夹选择图片'),
           onTap: () => _pickBackground(context),
         ),
         if (customBackground)

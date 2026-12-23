@@ -798,34 +798,56 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
               Positioned(
                 key: const ValueKey('episodes'),
                 left: left + 16,
-                right: right + (widget.onFullscreen == null ? 16 : 68),
+                right: right + (widget.onFullscreen == null ? 68 : 120),
                 bottom: bottom + 16,
                 height: 44,
                 child: _episodeStrip(),
               ),
-              if (widget.onFullscreen case final onFullscreen?)
-                Positioned(
-                  key: const ValueKey('fullscreen'),
-                  right: right + 16,
-                  bottom: bottom + 16,
-                  width: 44,
-                  height: 44,
-                  child: IconButton(
-                    onPressed: () {
-                      setState(_wake);
-                      onFullscreen();
-                    },
-                    icon: const Icon(Icons.fullscreen_rounded),
-                    color: Colors.white,
-                    tooltip: tr('全屏'),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: .14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+              Positioned(
+                key: const ValueKey('bottom-actions'),
+                right: right + 16,
+                bottom: bottom + 16,
+                height: 44,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    IconButton(
+                      key: const ValueKey('player-settings'),
+                      onPressed: () {
+                        setState(_wake);
+                        unawaited(_openSettings());
+                      },
+                      icon: const Icon(Icons.settings_rounded),
+                      color: Colors.white,
+                      tooltip: tr('播放设置'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: .14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
-                  ),
+                    if (widget.onFullscreen case final onFullscreen?)
+                      IconButton(
+                        key: const ValueKey('fullscreen'),
+                        onPressed: () {
+                          setState(_wake);
+                          onFullscreen();
+                        },
+                        icon: const Icon(Icons.fullscreen_rounded),
+                        color: Colors.white,
+                        tooltip: tr('全屏'),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white.withValues(alpha: .14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
               if (_hasSocialData(session.detail.drama))
                 Positioned(
                   key: const ValueKey('social-rail'),
@@ -1091,13 +1113,6 @@ class _PortraitPlayerPageState extends State<PortraitPlayerPage>
           drama: session.detail.drama,
           color: Colors.white,
           activeColor: Theme.of(context).colorScheme.primaryFixedDim,
-        ),
-        IconButton(
-          onPressed: () => unawaited(_openSettings()),
-          icon: const Icon(Icons.settings_rounded),
-          color: Colors.white,
-          tooltip: tr('播放设置'),
-          style: IconButton.styleFrom(fixedSize: const Size.square(48)),
         ),
         if (!desktopPlatform) PlayerLockButton(locked: false, onPressed: _lock),
       ],

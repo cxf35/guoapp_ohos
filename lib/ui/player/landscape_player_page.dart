@@ -772,7 +772,6 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   tr('小窗'),
                   onMiniWindow,
                 ),
-              _icon(Icons.settings_rounded, tr('播放设置'), _openSettings),
             ],
           ),
         ),
@@ -810,6 +809,12 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                         size: 40,
                       ),
                     ],
+                    _icon(
+                      Icons.settings_rounded,
+                      tr('播放设置'),
+                      _openSettings,
+                      size: 40,
+                    ),
                     _icon(
                       Icons.fullscreen_rounded,
                       tr('全屏'),
@@ -940,11 +945,6 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                   tr('小窗'),
                   onMiniWindow,
                 ),
-              _icon(
-                Icons.settings_rounded,
-                tr('播放设置'),
-                () => _openPanel(_Panel.settings),
-              ),
             ],
           ),
         ),
@@ -1024,6 +1024,12 @@ class _LandscapePlayerPageState extends State<LandscapePlayerPage>
                 color: session.skipRange.enabled
                     ? Theme.of(context).colorScheme.primary
                     : null,
+              ),
+              _icon(
+                Icons.settings_rounded,
+                tr('播放设置'),
+                () => _openPanel(_Panel.settings),
+                iconSize: 28,
               ),
               _icon(
                 Icons.fullscreen_exit_rounded,
